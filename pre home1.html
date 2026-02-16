@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Metalytics - HMPI Dashboard</title>
+
+  <!-- Tailwind + Chart.js + Leaflet -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <style>
+    body { background: linear-gradient(135deg, #111827 0%, #dcfce7 100%); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; transition: background 0.5s ease; }
+    body.dark { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f1f5f9; }
+
+    header { background: linear-gradient(90deg, #065f46, #047857, #10b981); color: white; padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom-left-radius: 30px; border-bottom-right-radius: 30px; box-shadow: 0 6px 15px rgba(0,0,0,0.3); }
+    header h1 { font-size: 2rem; font-weight: 800; letter-spacing: 2px; }
+    nav a { margin: 0 1rem; font-weight: 600; transition: all 0.3s ease; }
+    nav a:hover { color: #a7f3d0; transform: scale(1.1); }
+
+    /* Sidebar */
+    .sidebar { position: fixed; top: 0; left: -260px; width: 260px; height: 100%; background: #065f46; color: white; padding-top: 60px; transition: left 0.4s ease; box-shadow: 4px 0 10px rgba(0,0,0,0.3); z-index: 1000; }
+    .sidebar.active { left: 0; }
+    .sidebar a { display: block; padding: 15px 25px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,0.2); transition: background 0.3s ease; }
+    .sidebar a:hover { background: #047857; }
+
+    /* Overlay */
+    .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: none; z-index: 900; }
+    .overlay.active { display: block; animation: fadeIn 0.3s ease; }
+
+    /* Hamburger */
+    .hamburger { font-size: 1.8rem; cursor: pointer; display: inline-block; }
+
+    /* Cards */
+    .card { backdrop-filter: blur(12px); background: rgba(255, 255, 255, 0.75); transition: transform 0.4s ease, box-shadow 0.4s ease; }
+    .card:hover { transform: translateY(-10px) scale(1.05); box-shadow: 0 20px 30px rgba(0,0,0,0.25); }
+
+    /* Animations */
+    @keyframes fadeIn { from {opacity:0;} to {opacity:1;} }
+
+    /* Alert box */
+    #alertBox { display: none; padding: 12px; background: #dc2626; color: white; text-align: center; font-weight: bold; border-radius: 10px; margin: 15px auto; max-width: 700px; animation: fadeIn 1s ease; }
+
+    /* Floating Action Button */
+    .fab { position: fixed; bottom: 20px; right: 20px; background: #10b981; color: white; padding: 15px 18px; border-radius: 50%; font-size: 1.5rem; cursor: pointer; box-shadow: 0 6px 15px rgba(0,0,0,0.3); transition: transform 0.3s ease; }
+    .fab:hover { transform: scale(1.15); background: #059669; }
+
+    /* Leaflet legend */
+    .legend { background: white; line-height: 1.4em; padding: 8px; border-radius: 8px; font-size: 0.9rem; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+    .legend span { display: inline-block; width: 16px; height: 16px; margin-right: 5px; }
+
+    .logo-img {
+  height: 200px;   /* fix the height */
+  width: auto;    /* keep aspect ratio */
+  object-fit: contain; /* ensure it doesn’t stretch */
+}
+
+/*footer*/
+
+.metalytics-footer {
+  background: #1e1e2f;
+  color: #f0f0f0;
+  padding: 40px 20px;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.footer-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 30px;
+}
+
+.footer-brand h2 {
+  color: #00ffcc;
+}
+
+.social-icons a {
+  margin-right: 10px;
+  color: #f0f0f0;
+  font-size: 20px;
+  transition: color 0.3s;
+}
+
+.social-icons a:hover {
+  color: #00ffcc;
+}
+
+.footer-links ul {
+  list-style: none;
+  padding: 0;
+}
+
+.footer-links a {
+  color: #f0f0f0;
+  text-decoration: none;
+  transition: color 0.3s;
+}
+
+.footer-links a:hover {
+  color: #00ffcc;
+}
+
+.footer-feedback input {
+  padding: 8px;
+  width: 80%;
+  margin-bottom: 10px;
+  border: none;
+  border-radius: 4px;
+}
+
+.footer-feedback button {
+  padding: 8px 12px;
+  background-color: #00ffcc;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.footer-feedback button:hover {
+  background-color: #00ccaa;
+}
+
+.footer-bottom {
+  margin-top: 30px;
+  text-align: center;
+  font-size: 14px;
+  color: #aaa;
+}
+  </style>
+</head>
+<body>
+  <!-- 🌟 Header -->
+  <header>
+    <div class="flex items-center gap-4">
+      <div class="hamburger" onclick="toggleSidebar()">☰</div>
+      <h1>Metalytics</h1>
+     <!--<img src="assets/logo.png" alt="Metalytics Logo" class="h-12 w-auto">-->
+    </div>
+
+    <!-- 👤 User info + Logout -->
+    <span id="userName" class="font-semibold"></span>
+    <div class="flex items-center gap-4">
+      <span id="userEmail" class="font-semibold"></span>
+      <button id="logoutBtn" class="bg-white text-green-800 px-3 py-1 rounded hover:bg-green-100">Logout</button>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <div id="sidebar" class="sidebar">
+    <a href="profiledash.html"><i class="fa fa-user"></i> Profile</a>
+    <a href="calculator.html"><i class="fa fa-calculator"></i> Calculator</a>
+    <a href="dashboard.html" class="active"><i class="fa fa-chart-line"></i> Dashboard</a>
+    <a href="service.html"><i class="fa fa-cogs"></i> Services</a>
+    <a href="hmpi year data comparision.html"><i class="fa fa-balance-scale"></i> HMPI Comparision</a>
+    <a href="hmpi-inspection.html"><i class="fa-solid fa-binoculars"></i> HMPI Inspection</a>
+    <a href="HISTORY.html"><i class="fa fa-history"></i> History</a>
+    <a href="formula.html"><i class="fa fa-flask"></i> Formula Used</a>
+    <a href="research.html"><i class="fa fa-book"></i> Researches</a>
+  </div>
+
+  <!-- Overlay -->
+  <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+  <!-- 🚨 Alert Box -->
+  <div id="alertBox">⚠️ Critical Pollution Detected!</div>
+
+  <!-- 🌍 Map + Chart -->
+  <div class="p-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 fade">
+    <!-- Map -->
+    <div class="card rounded-2xl shadow-xl p-6">
+      <h2 class="text-2xl font-bold mb-4 text-green-800">🗺 Region Explorer</h2>
+      <div id="map" class="h-[500px] w-full rounded-lg"></div>
+      <div class="mt-4">
+        <label for="yearSlider" class="font-semibold">Select Year:</label>
+        <input type="range" id="yearSlider" min="2018" max="2025" value="2025" class="w-full">
+        <p id="yearLabel" class="mt-1">Year: 2025</p>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card rounded-2xl shadow-xl p-6 flex flex-col">
+      <h2 class="text-2xl font-bold mb-4 text-green-800">📊 Contamination Trends</h2>
+      <div class="mb-4 space-x-2">
+        <button onclick="toggleDataset('Lead (Pb)')" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded">Pb</button>
+        <button onclick="toggleDataset('Cadmium (Cd)')" class="bg-orange-500 hover:bg-orange-600 text-white px-3 py-1 rounded">Cd</button>
+        <button onclick="toggleDataset('Arsenic (As)')" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded">As</button>
+        <button onclick="resetDatasets()" class="bg-gray-500 hover:bg-gray-600 text-white px-3 py-1 rounded">Reset</button>
+      </div>
+      <canvas id="contaminationChart" height="100"></canvas>
+    </div>
+  </div>
+
+  <!-- Floating Action Button -->
+  <div class="fab" onclick="scrollToTop()">⬆️</div>
+
+  <!-- 🔴 Pollution Index Scale -->
+  <div class="max-w-5xl mx-auto bg-white shadow-lg rounded-2xl p-6 mb-12">
+    <h2 class="text-xl font-bold mb-4 text-green-800 text-center">Heavy Metal Pollution Index Scale</h2>
+    <div class="flex text-center font-semibold rounded-lg overflow-hidden text-white">
+      <div class="flex-1 bg-green-600 p-4">0–25 <br><span class="font-normal">Safe</span></div>
+      <div class="flex-1 bg-yellow-400 p-4 text-black">26–50 <br><span class="font-normal">Low</span></div>
+      <div class="flex-1 bg-orange-500 p-4">51–75 <br><span class="font-normal">Moderate</span></div>
+      <div class="flex-1 bg-red-600 p-4">76–100 <br><span class="font-normal">High</span></div>
+      <div class="flex-1 bg-red-900 p-4">100+ <br><span class="font-normal">Critical</span></div>
+    </div>
+  </div>
+
+  <!-- 🎴 Visual Cards -->
+  <div class="cards-container flex justify-center flex-wrap gap-6 max-w-6xl mx-auto mb-12">
+    <!-- Card 1 -->
+    <div class="card bg-white rounded-xl shadow-lg w-80 overflow-hidden">
+      <img src="assets/pis.png" class="h-48 w-full object-cover" alt="Scale">
+      <div class="p-4">
+        <p class="text-gray-600 text-sm mt-2">Understand HPI ranges from Safe to Critical.</p>
+        <button class="mt-3 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg" onclick="window.location.href='pls.html'">Learn More</button>
+      </div>
+    </div>
+    <!-- Card 2 -->
+    <div class="card bg-white rounded-xl shadow-lg w-80 overflow-hidden">
+      <img src="assets/indicies.png" class="h-48 w-full object-cover" alt="Indices">
+      <div class="p-4">
+        <p class="text-gray-600 text-sm mt-2">Dive deeper into how pollution indices are calculated.</p>
+        <button class="mt-3 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg" onclick="window.location.href='indicies.html'">Learn More</button>
+      </div>
+    </div>
+    <!-- Card 3 -->
+    <div class="card bg-white rounded-xl shadow-lg w-80 overflow-hidden">
+      <img src="assets/why this matters.png" class="h-48 w-full object-cover" alt="Why it Matters">
+      <div class="p-4">
+        <p class="text-gray-600 text-sm mt-2">Discover the real-world impact of heavy metal pollution.</p>
+        <button class="mt-3 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg">Learn More</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script>
+    // Sidebar toggle
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("overlay");
+    function toggleSidebar() { sidebar.classList.toggle("active"); overlay.classList.toggle("active"); }
+    function closeSidebar() { sidebar.classList.remove("active"); overlay.classList.remove("active"); }
+
+    // Map
+    var map = L.map('map').setView([20.5937, 78.9629], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
+
+    var regions = [
+      {name: "Delhi", coords: [28.7041, 77.1025], hmpi: {2018:60,2019:70,2020:80,2021:90,2022:105,2023:120,2024:340}},
+      {name: "Mumbai", coords: [19.0760, 72.8777], hmpi: {2018:30,2019:40,2020:50,2021:55,2022:60,2023:70,2024:80}},
+      {name: "Chennai", coords: [13.0827, 80.2707], hmpi: {2018:20,2019:25,2020:30,2021:35,2022:40,2023:45,2024:50}},
+      {name: "Kolkata", coords: [22.5726, 88.3639], hmpi: {2018:40,2019:45,2020:50,2021:60,2022:70,2023:80,2024:90}},
+      {name: "Bengaluru", coords: [12.9716, 77.5946], hmpi: {2018:25,2019:30,2020:35,2021:40,2022:45,2023:50,2024:55}},
+      {name: "Hyderabad", coords: [17.3850, 78.4867], hmpi: {2018:30,2019:35,2020:40,2021:45,2022:50,2023:55,2024:60}},
+      {name: "Ahmedabad", coords: [23.0225, 72.5714], hmpi: {2018:50,2019:55,2020:60,2021:65,2022:70,2023:75,2024:80}},
+      {name: "Pune", coords: [18.5204, 73.8567], hmpi: {2018:20,2019:25,2020:30,2021:35,2022:40,2023:45,2024:50}},
+      {name: "Jaipur", coords: [26.9124, 75.7873], hmpi: {2018:45,2019:50,2020:55,2021:60,2022:65,2023:70,2024:75}},
+      {name: "Lucknow", coords: [26.8467, 80.9462], hmpi: {2018:55,2019:60,2020:65,2021:70,2022:75,2023:80,2024:85}},
+      {name: "Kanpur", coords: [26.4499, 80.3319], hmpi: {2018:70,2019:75,2020:80,2021:85,2022:90,2023:95,2024:100}},
+      {name: "Agra", coords: [27.1767, 78.0081], hmpi: {2018:60,2019:65,2020:70,2021:75,2022:80,2023:85,2024:90}},
+      {name: "Patna", coords: [25.5941, 85.1376], hmpi: {2018:65,2019:70,2020:75,2021:80,2022:85,2023:90,2024:95}},
+      // ... rest of cities
+    ];
+
+    var circles = [];
+    function getColor(hmpi) { return hmpi > 100 ? "#7f1d1d" : hmpi > 75 ? "#dc2626" : hmpi > 50 ? "#f97316" : hmpi > 25 ? "#facc15" : "#16a34a"; }
+    function updateMap(year) {
+      circles.forEach(c => map.removeLayer(c));
+      circles = [];
+      let alertBox = document.getElementById("alertBox");
+      alertBox.style.display = "none";
+      regions.forEach(region => {
+        let val = region.hmpi[year];
+        let circle = L.circle(region.coords, { color: getColor(val), fillOpacity: 0.5, radius: 40000 }).addTo(map)
+          .bindPopup(`<b>${region.name}</b><br>HMPI (${year}): ${val}`);
+        circles.push(circle);
+        if (val > 100) {
+          alertBox.style.display = "block";
+          alertBox.innerText = `⚠️ Critical: ${region.name} HMPI ${val} in ${year}`;
+        }
+      });
+    }
+    document.getElementById("yearSlider").addEventListener("input", function() {
+      let year = this.value;
+      document.getElementById("yearLabel").innerText = "Year: " + year;
+      updateMap(year);
+    });
+    updateMap(2023);
+
+    // Legend
+    var legend = L.control({position: 'bottomright'});
+    legend.onAdd = function () {
+      var div = L.DomUtil.create('div', 'legend');
+      var grades = [0, 25, 50, 75, 100];
+      var labels = ["Safe", "Low", "Moderate", "High", "Critical"];
+      for (var i = 0; i < grades.length; i++) {
+        div.innerHTML += '<span style="background:' + getColor(grades[i] + 1) + '"></span> ' + labels[i] + '<br>';
+      }
+      return div;
+    };
+    legend.addTo(map);
+
+    // Chart
+    const ctx = document.getElementById('contaminationChart');
+    const contaminationChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: ["2018", "2019", "2020", "2021", "2022", "2023","2024"],
+        datasets: [
+          { label: 'Lead (Pb)', data: [20,30,25,40,35,50,78], borderColor: 'red', borderWidth: 2, tension: 0.3, fill: false },
+          { label: 'Cadmium (Cd)', data: [10,15,12,20,18,25], borderColor: 'orange', borderWidth: 2, tension: 0.3, fill: false },
+          { label: 'Arsenic (As)', data: [5,10,8,12,15,18], borderColor: 'green', borderWidth: 2, tension: 0.3, fill: false }
+        ]
+      },
+      options: { responsive: true, plugins: { legend: { position: 'top' }, tooltip: { enabled: true } }, interaction: { intersect: false, mode: 'nearest' } }
+    });
+    function toggleDataset(label) { contaminationChart.data.datasets.forEach(ds => { if (ds.label === label) { ds.hidden = !ds.hidden; } }); contaminationChart.update(); }
+    function resetDatasets() { contaminationChart.data.datasets.forEach(ds => ds.hidden = false); contaminationChart.update(); }
+
+    // Scroll to top
+    function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  </script>
+
+
+<!--AQI AND WQI-->
+<!-- 🌍 Live Environmental Indicators -->
+<div class="max-w-6xl mx-auto mt-10 grid md:grid-cols-2 gap-6 text-center">
+  
+  <!-- AQI Card -->
+  <div class="bg-white/90 backdrop-blur-lg p-6 rounded-2xl shadow-lg hover:shadow-2xl transition">
+    <h2 class="text-2xl font-bold text-green-800 mb-2">🌫️ Live Air Quality Index (AQI)</h2>
+    <p class="text-sm text-gray-600 mb-4">Updated in real-time using WAQI API</p>
+    <div id="aqiValue" class="text-5xl font-extrabold text-green-700">--</div>
+    <div id="aqiCity" class="text-gray-500 mt-2">Detecting your city...</div>
+    
+  </div>
+
+  <!-- WQI Card -->
+  <div class="bg-white/90 backdrop-blur-lg p-6 rounded-2xl shadow-lg hover:shadow-2xl transition">
+    <h2 class="text-2xl font-bold text-green-800 mb-2">💧 Live Water Quality Index (WQI)</h2>
+    <p class="text-sm text-gray-600 mb-4">Fetched via Open Data (Niva / CPCB API)</p>
+    <div id="wqiValue" class="text-5xl font-extrabold text-blue-600">--</div>
+    <div id="wqiCity" class="text-gray-500 mt-2">Detecting your city...</div>
+  </div>
+  
+  
+
+</div>
+<script>
+const AQI_TOKEN = "5edb4f7e10d8c9b0cf7dfddc2748d4a60972da34";
+
+// 🧠 Get AQI using user's precise coordinates
+async function getAQI(lat, lon) {
+  try {
+    const res = await fetch(`https://api.waqi.info/feed/geo:${lat};${lon}/?token=${AQI_TOKEN}`);
+    const data = await res.json();
+    if (data.status === "ok") {
+      const aqi = data.data.aqi;
+      document.getElementById("aqiValue").innerText = aqi;
+      document.getElementById("aqiCity").innerText = data.data.city.name || "Unknown Station";
+      document.getElementById("aqiValue").style.color = getAQIColor(aqi);
+    } else {
+      document.getElementById("aqiValue").innerText = "N/A";
+      document.getElementById("aqiCity").innerText = "No data found";
+    }
+  } catch (err) {
+    console.error("AQI Fetch Error:", err);
+    document.getElementById("aqiValue").innerText = "Error";
+  }
+}
+
+// 🔹 Color scale for AQI
+function getAQIColor(aqi) {
+  if (aqi <= 50) return "#16a34a"; // good
+  if (aqi <= 100) return "#facc15"; // moderate
+  if (aqi <= 200) return "#f97316"; // unhealthy
+  if (aqi <= 300) return "#dc2626"; // very unhealthy
+  return "#7f1d1d"; // hazardous
+}
+
+// 🧠 Get WQI (approximation based on OpenAQ data)
+async function fetchRealWQI(stationCode = "UP01") {
+  try {
+    const res = await fetch(`https://app.cpcbccr.com/ccr/api/v1/water-quality-data?station_code=${stationCode}`);
+    const data = await res.json();
+    if (!data || !data.data || data.data.length === 0) {
+      console.warn("No data found for station:", stationCode);
+      return;
+    }
+
+    // Example: extract water parameters
+    const params = data.data[0].parameters.reduce((acc, p) => {
+      acc[p.parameter_name] = p.parameter_value;
+      return acc;
+    }, {});
+
+    console.log("Raw Water Data:", params);
+
+    // Example basic calculation
+    const pH = parseFloat(params["pH"]) || 7;
+    const bod = parseFloat(params["BOD"]) || 3;
+    const doVal = parseFloat(params["DO"]) || 5;
+
+    const wqi = ((100 - Math.abs(pH - 7) * 10) * 0.3 +
+                 (doVal / 7.5 * 100) * 0.4 +
+                 ((3 / bod) * 100) * 0.3).toFixed(1);
+
+    document.getElementById("wqiValue").innerText = wqi;
+    document.getElementById("wqiStatus").innerText =
+      wqi > 80 ? "Excellent" :
+      wqi > 60 ? "Good" :
+      wqi > 40 ? "Moderate" :
+      wqi > 25 ? "Poor" : "Unsuitable";
+
+  } catch (err) {
+    console.error("Error fetching WQI:", err);
+  }
+}
+
+
+// 🧭 Detect precise location and fetch both AQI & WQI
+function detectLocation() {
+  if ("geolocation" in navigator) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      const lat = pos.coords.latitude.toFixed(3);
+      const lon = pos.coords.longitude.toFixed(3);
+      getAQI(lat, lon);
+      getWQI(lat, lon);
+    }, err => {
+      console.warn("Location error:", err);
+      document.getElementById("aqiCity").innerText = "Location access denied, using Delhi";
+      getAQI(28.6139, 77.2090);
+      getWQI(28.6139, 77.2090);
+    });
+  } else {
+    console.warn("Geolocation not supported");
+    getAQI(28.6139, 77.2090);
+    getWQI(28.6139, 77.2090);
+  }
+}
+
+detectLocation();
+if (data.status === "ok"){
+  document.getElementById("aqiTime").innerText = new Date(data.data.time.s).toLocaleString();
+document.getElementById("aqiPollutant").innerText = data.data.dominentpol.toUpperCase();
+
+}
+</script>
+
+
+  <!-- Firebase Auth Check -->
+  <script type="module">
+    import { auth } from "./firebase.js";
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
+
+    onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        window.location.href = "login.html";
+      } else {
+        document.getElementById("userEmail").innerText = user.email;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      window.location.href = "login.html";
+    });
+  </script>
+
+
+<!--footer-->
+
+<footer class="metalytics-footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <h2>Metalytics</h2>
+      <p id="tagline">Empowering environmental insights for every user.</p>
+      <!--<div class="social-icons">
+        <a href="#"><i class="fab fa-twitter"></i></a>
+        <a href="#"><i class="fab fa-linkedin"></i></a>
+        <a href="#"><i class="fab fa-github"></i></a>
+      </div>-->
+    </div>
+
+    <div class="footer-links">
+      <h3 id="quickLinksTitle">Quick Links</h3>
+      <ul>
+        <li><a href="profiledash.html">User Profile</a></li>
+        <li><a href="signup.html">Sign Up</a></li>
+        <li><a href="login.html">Login</a></li>
+        <li><a href="suggestion.html">Water Safety Recommendation</a></li>
+      </ul>
+    </div>
+
+    <div class="footer-language">
+      <label for="languageSelect">🌐 Language:</label>
+      <select id="languageSelect" onchange="toggleLanguage()">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <p>&copy; 2025 Metalytics. Built with purpose in India 🌱</p>
+  </div>
+</footer>
+<script>export function toggleLanguage() {
+  const lang = document.getElementById("languageSelect").value;
+  const translations = {
+    en: {
+      tagline: "Empowering environmental insights for every user.",
+      quickLinksTitle: "Quick Links"
+    },
+    hi: {
+      tagline: "हर उपयोगकर्ता के लिए पर्यावरणीय जानकारी को सशक्त बनाना।",
+      quickLinksTitle: "त्वरित लिंक"
+    }
+  };
+
+  document.getElementById("tagline").textContent = translations[lang].tagline;
+  document.getElementById("quickLinksTitle").textContent = translations[lang].quickLinksTitle;
+}</script>
+</body>
+</html>
+

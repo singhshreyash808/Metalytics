@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Research / Blog — Heavy Metal Contamination</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f7fa;
+      margin: 0;
+      padding: 0;
+    }
+    .blog-container {
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+    .blog-header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    .blog-entry {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      margin-bottom: 24px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .blog-entry:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    }
+    .blog-meta {
+      padding: 16px;
+      border-bottom: 1px solid #e5e7eb;
+      color: #6b7280;
+      font-size: 0.9rem;
+    }
+    .blog-title {
+      margin: 0;
+      font-size: 1.4rem;
+      color: #064e3b;
+    }
+    .blog-snippet {
+      padding: 16px;
+      color: #374151;
+    }
+    .read-more {
+      padding: 16px;
+      text-align: right;
+    }
+    .read-more a {
+      color: #065f46;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    .year-filter {
+      margin: 20px 0;
+      text-align: center;
+    }
+    .year-filter select {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+  </style>
+</head>
+<body>
+  <div class="blog-container">
+    <div class="blog-header">
+      <h1>Research on Heavy Metal Contamination in Water</h1>
+    </div>
+
+    <div class="year-filter">
+      <label for="yearSelect">Select Year: </label>
+      <select id="yearSelect">
+        <option value="all">All Years</option>
+        <option value="2018">2018</option>
+        <option value="2019">2019</option>
+        <option value="2020">2020</option>
+        <option value="2021">2021</option>
+        <option value="2022">2022</option>
+        <option value="2023">2023</option>
+        <option value="2024">2024</option>
+      </select>
+    </div>
+
+    <div id="blogList">
+      <!-- dynamically inserted entries -->
+    </div>
+  </div>
+
+  <script>
+    // Dummy research / blog data
+    const blogData = [
+      {
+        id: 1,
+        year: 2020,
+        title: "Study on Lead and Cadmium Levels in River X",
+        snippet: "This study measures Pb and Cd levels across multiple sites in 2020, finding average concentration …",
+        link: "https://www.researchgate.net/publication/346015429_Estimation_of_heavy_metal_contamination_in_the_Hindon_River_India_an_environmetric_approach"
+      },
+      {
+        id: 2,
+        year: 2021,
+        title: "Arsenic Contamination Trends in Groundwater 2018–2021",
+        snippet: "Analysis over years shows increase in arsenic concentration especially in shallow wells …",
+        link: "#"
+      },
+      {
+        id: 3,
+        year: 2023,
+        title: "Comparative Heavy Metal Pollution in Urban vs Rural Water Bodies",
+        snippet: "A cross-sectional study in 2023 comparing heavy metal levels across urban and rural water sources …",
+        link: "#"
+      },
+      {
+        id: 4,
+        year: 2022,
+        title: "Impact of Industrial Discharge on River Y in 2022",
+        snippet: "This paper assesses discharge effects of industrial zones on heavy metals in river Y in 2022 …",
+        link: "#"
+      }
+    ];
+
+    const blogListDiv = document.getElementById("blogList");
+    const yearSelect = document.getElementById("yearSelect");
+
+    function renderBlogs(yearFilter) {
+      blogListDiv.innerHTML = "";
+      let filtered = blogData;
+      if (yearFilter && yearFilter !== "all") {
+        filtered = blogData.filter(b => String(b.year) === String(yearFilter));
+      }
+      if (filtered.length === 0) {
+        blogListDiv.innerHTML = `<p style="text-align:center; color:#6b7280;">No research found for ${yearFilter}.</p>`;
+        return;
+      }
+      filtered.sort((a, b) => b.year - a.year);
+      filtered.forEach(b => {
+        const entry = document.createElement("div");
+        entry.className = "blog-entry";
+        entry.innerHTML = `
+          <div class="blog-meta">${b.year}</div>
+          <h3 class="blog-title">${b.title}</h3>
+          <div class="blog-snippet">${b.snippet}</div>
+          <div class="read-more"><a href="${b.link}">Read More →</a></div>
+        `;
+        blogListDiv.appendChild(entry);
+      });
+    }
+
+    // initial render
+    renderBlogs("all");
+
+    yearSelect.addEventListener("change", () => {
+      const yr = yearSelect.value;
+      renderBlogs(yr);
+    });
+  </script>
+</body>
+</html>
+
+</body>
+</html>

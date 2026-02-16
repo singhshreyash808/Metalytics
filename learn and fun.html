@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Learning Portal</title>
+
+<style>
+:root {
+  --accent: #3b82f6;
+  --bg: #111827;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0f172a;
+  color: white;
+}
+
+.kids-portal {
+  padding: 60px 40px;
+  text-align: center;
+}
+
+.section-title {
+  font-size: 36px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: var(--accent);
+}
+
+.section-subtitle {
+  font-size: 18px;
+  opacity: 0.7;
+  margin-bottom: 40px;
+}
+
+/* Grid Layout */
+.portal-grid {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  flex-wrap: wrap;
+}
+
+/* Remove link styling */
+.portal-link {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Cards */
+.portal-card {
+  width: 280px;
+  background: var(--bg);
+  border-radius: 18px;
+  padding: 25px;
+  border: 2px solid var(--accent);
+  box-shadow: 0px 0px 20px rgba(0,0,0,0.25);
+  transition: 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.portal-card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 0 20px var(--accent);
+}
+
+/* Floating Bubble Animation */
+.portal-card::before {
+  content: "";
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  background: rgba(59, 130, 246, 0.25);
+  border-radius: 50%;
+  top: -40px;
+  right: -40px;
+  animation: floatBubbleCard 4s infinite ease-in-out alternate;
+}
+
+@keyframes floatBubbleCard {
+  0% { transform: translateY(0) scale(1); }
+  100% { transform: translateY(20px) scale(1.15); }
+}
+
+.icon {
+  font-size: 45px;
+  margin-bottom: 15px;
+}
+
+.portal-card h3 {
+  font-size: 24px;
+  margin-bottom: 10px;
+  color: var(--accent);
+}
+
+.portal-card p {
+  font-size: 15px;
+  opacity: 0.8;
+  margin-bottom: 18px;
+}
+
+/* Button Style */
+.portal-btn {
+  display: inline-block;
+  padding: 8px 16px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  font-size: 14px;
+  transition: 0.3s;
+}
+
+.portal-card:hover .portal-btn {
+  background: #1d4ed8;
+  transform: scale(1.1);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .portal-card { 
+    width: 100%; 
+    max-width: 350px; 
+  }
+}
+
+</style>
+</head>
+
+<body>
+
+<section class="kids-portal">
+  <h2 class="section-title">Explore the Learning Zones</h2>
+  <p class="section-subtitle">
+    Fun, interactive, and age-friendly learning about clean water & heavy metals!
+  </p>
+
+  <div class="portal-grid">
+
+    <!-- Kids -->
+    <a href="kids_zone_with_recorder.html" class="portal-link">
+      <div class="portal-card">
+        <div class="icon">🧒💧</div>
+        <h3>Kids Zone</h3>
+        <p>Animated stories, fun quizzes, and water droplet characters to make learning exciting!</p>
+        <span class="portal-btn">Explore →</span>
+      </div>
+    </a>
+
+    <!-- Teens -->
+    <a href="teen.html" class="portal-link">
+      <div class="portal-card">
+        <div class="icon">🧑‍🎓⚗️</div>
+        <h3>Teen Zone</h3>
+        <p>Experiments, pollution facts, and real-world cases explained in a cool way!</p>
+        <span class="portal-btn">Explore →</span>
+      </div>
+    </a>
+
+    <!-- Adults -->
+    <a href="adult.html" class="portal-link">
+      <div class="portal-card">
+        <div class="icon">👨‍🔬📊</div>
+        <h3>Adult Zone</h3>
+        <p>Scientific insights, health tips, water testing guidance & practical solutions.</p>
+        <span class="portal-btn">Explore →</span>
+      </div>
+    </a>
+
+  </div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,406 @@
+<!-- ======= BEGIN: Health Impact - Flip Cards + Features ======= -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+  /* HEALTH IMPACT SECTION */
+  #healthImpactWrap { max-width:1200px; margin:32px auto; padding:20px; position:relative; }
+  .health-header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:12px; }
+  .health-title { font-size:1.4rem; color:#065f46; font-weight:700; }
+  .loader-row { display:flex; gap:12px; align-items:center; }
+
+  /* particle canvas */
+  #healthParticles { position:absolute; inset:0; pointer-events:none; z-index:0; opacity:0.55; }
+
+  /* cards grid */
+  .cards-grid { display:flex; gap:14px; flex-wrap:wrap; z-index:1; position:relative; }
+  .flip-card { perspective:1000px; width:160px; height:120px; cursor:pointer; }
+  .flip-card-inner { position:relative; width:100%; height:100%; transition: transform 0.8s; transform-style:preserve-3d; border-radius:12px; box-shadow:0 8px 18px rgba(2,6,23,0.12); }
+  .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+  .flip-front, .flip-back { position:absolute; width:100%; height:100%; backface-visibility:hidden; border-radius:12px; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:10px; box-sizing:border-box; }
+  .flip-front { background:linear-gradient(135deg,#ecfccb,#bbf7d0); color:#064e3b; font-weight:700; }
+  .flip-back { transform: rotateY(180deg); background:linear-gradient(135deg,#f0f9ff,#dbeafe); color:#0f172a; font-size:13px; text-align:center; padding:12px; }
+
+  .small-btn { background:#10b981; color:white; padding:6px 8px; border-radius:8px; font-size:12px; border:none; cursor:pointer; margin-top:8px; }
+  .control-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .kpi-small { background:#fff; padding:8px 12px; border-radius:10px; box-shadow:0 6px 16px rgba(2,6,23,0.06); font-weight:700; }
+
+  /* shimmer skeleton */
+  .skeleton { width:160px; height:120px; border-radius:12px; background:linear-gradient(90deg,#f3f4f6 25%, #e6ffed 37%, #f3f4f6 63%); background-size:400% 100%; animation: shimmer 1.6s linear infinite; }
+  @keyframes shimmer { 0% { background-position:200% 0 } 100% { background-position:-200% 0 } }
+
+  /* symptom checker / controls */
+  .health-panel { margin-top:14px; display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; z-index:1; position:relative; }
+  .health-box { flex:1; min-width:260px; background:#fff; padding:12px; border-radius:12px; box-shadow:0 8px 18px rgba(2,6,23,0.06) }
+  .symptoms-list { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .symp { padding:6px 8px; border-radius:8px; background:#f3f4f6; cursor:pointer; font-size:13px }
+  .symp.selected { background:#10b981; color:white }
+
+  /* mobile */
+  @media (max-width:720px) {
+    .cards-grid { justify-content:center; }
+    .flip-card { width:140px; height:110px; }
+  }
+</style>
+
+<section id="healthImpactWrap">
+  <canvas id="healthParticles"></canvas>
+
+  <div class="health-header">
+    <div>
+      <div class="health-title">🩺 Metal Health Impact </div>
+      <div class="muted" style="font-size:13px">Click any metal card to see impacts — or click a city on the map to auto-focus.</div>
+    </div>
+
+    <div class="control-row">
+      <div class="kpi-small" id="selectedRegionName">Region: —</div>
+      <div class="kpi-small" id="selectedHMPI">HMPI: —</div>
+      <button class="small-btn" id="exportPdfBtn" title="Export report as PDF"><i class="fa fa-file-pdf"></i> Export PDF</button>
+      <button class="small-btn" id="playNarrationBtn" title="Play narration">🔊 Narrate</button>
+    </div>
+  </div>
+
+  <div style="margin-bottom:10px" id="skeletonRow">
+    <!-- shimmer while loading -->
+    <div class="loader-row">
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+    </div>
+  </div>
+
+  <div class="cards-grid" id="metalCards" style="display:none;"></div>
+
+  <div class="health-panel">
+    <div class="health-box">
+      <h3 style="margin:0 0 6px">Risk Meter</h3>
+      <div id="riskPercent" style="font-size:28px;font-weight:800;color:#dc2626">—%</div>
+      <div id="riskDetail" style="margin-top:8px;color:#374151">—</div>
+      <div style="margin-top:10px">
+        <label>Age:</label>
+        <input id="predictAge" type="number" min="0" placeholder="e.g. 35" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e6edf0;margin-top:6px"/>
+        <label style="margin-top:8px">Water source:</label>
+        <select id="waterSource" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e6edf0;margin-top:6px">
+          <option value="tap">Tap/Municipal</option><option value="ground">Groundwater</option><option value="surface">Surface (river/lake)</option>
+        </select>
+        <button class="small-btn" id="runPredict" style="width:100%; margin-top:10px">Run Risk Predictor</button>
+      </div>
+    </div>
+
+    <div class="health-box">
+      <h3 style="margin:0 0 6px">Symptoms Checker</h3>
+      <div style="font-size:13px;color:#6b7280">Pick symptoms to see likely metal exposures</div>
+      <div class="symptoms-list" id="symptomsList">
+        <!-- symptoms populated by JS -->
+      </div>
+      <div style="margin-top:8px">
+        <button class="small-btn" id="checkSymptomsBtn">Check</button>
+      </div>
+      <div id="symptomsResult" style="margin-top:10px;color:#0f172a;font-weight:700">—</div>
+    </div>
+
+    <div class="health-box">
+      <h3 style="margin:0 0 6px">Top Actions</h3>
+      <ol id="preventActions" style="padding-left:18px;margin:0;color:#374151"></ol>
+      <div style="margin-top:10px"><button class="small-btn" id="learnMoreBtn">Learn more</button></div>
+    </div>
+  </div>
+</section>
+
+<script>
+(async function(){
+
+  /********** Utilities **********/
+  function $(id){ return document.getElementById(id); }
+  function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+  // metals & basic impact text (expandable)
+  const METAL_INFO = {
+    pb: {name:'Lead (Pb)', impacts:'Nervous system damage, cognitive decline in children, kidney damage.', organs:['brain','kidney','nervous system']},
+    cd: {name:'Cadmium (Cd)', impacts:'Kidney damage, bone demineralization, respiratory issues.', organs:['kidney','bones','lungs']},
+    as: {name:'Arsenic (As)', impacts:'Skin lesions, cancer risk, cardiovascular disease.', organs:['skin','lungs','liver']},
+    ni: {name:'Nickel (Ni)', impacts:'Allergic reactions, respiratory distress at high exposure.' , organs:['lungs','skin']},
+    cr: {name:'Chromium (Cr)', impacts:'Respiratory problems and increased cancer risk (Cr VI).', organs:['lungs','skin']},
+    hg: {name:'Mercury (Hg)', impacts:'Neurological and developmental toxicity, tremors.', organs:['brain','nervous system']},
+    zn: {name:'Zinc (Zn)', impacts:'Essential nutrient but excess causes stomach issues.', organs:['digestive']},
+    cu: {name:'Copper (Cu)', impacts:'Gastrointestinal symptoms, liver damage at high levels.', organs:['liver','digestive']},
+    fe: {name:'Iron (Fe)', impacts:'Essential nutrient; overload causes organ damage.', organs:['liver','heart']},
+    mn: {name:'Manganese (Mn)', impacts:'Neurological issues at high exposure.', organs:['brain','nervous system']}
+  };
+
+  const metalsOrder = Object.keys(METAL_INFO);
+
+  /********** Particles (subtle) **********/
+  (function particleInit(){
+    const canvas = document.getElementById('healthParticles');
+    const ctx = canvas.getContext('2d');
+    function resize(){ canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+    const particles = [];
+    for(let i=0;i<50;i++){
+      particles.push({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, r: Math.random()*1.8+0.6, vx:(Math.random()-0.5)*0.2, vy:(Math.random()-0.5)*0.2, alpha: Math.random()*0.6+0.2 });
+    }
+    function frame(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      particles.forEach(p=>{
+        p.x += p.vx; p.y += p.vy;
+        if(p.x<0) p.x=canvas.width; if(p.x>canvas.width) p.x=0;
+        if(p.y<0) p.y=canvas.height; if(p.y>canvas.height) p.y=0;
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(16,185,129,'+p.alpha+')';
+        ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+      });
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+
+  /********** Build metal cards **********/
+  function buildCards(){
+    const container = $('metalCards');
+    container.innerHTML = '';
+    metalsOrder.forEach(m=>{
+      const info = METAL_INFO[m];
+      const card = document.createElement('div'); card.className='flip-card'; card.setAttribute('data-metal', m);
+      const inner = document.createElement('div'); inner.className='flip-card-inner';
+      const front = document.createElement('div'); front.className='flip-front'; front.innerHTML = `<div style="font-size:24px">${info.name.split(' ')[0]}</div><div style="font-size:11px;margin-top:6px">${info.name}</div>`;
+      const back = document.createElement('div'); back.className='flip-back'; back.innerHTML = `<div style="font-weight:800">${info.name}</div><div style="font-size:12px;margin-top:8px">${info.impacts}</div><div style="font-size:12px;margin-top:8px"><strong>Organs:</strong> ${info.organs.join(', ')}</div>`;
+      inner.appendChild(front); inner.appendChild(back); card.appendChild(inner);
+      container.appendChild(card);
+
+      // click toggles flip, plays sound, triggers narration
+      card.addEventListener('click', async (ev) => {
+        card.classList.toggle('flipped');
+        playFlipSound();
+        const metal = card.getAttribute('data-metal');
+        updateSelectedMetal(metal);
+        // TTS: speak short line
+        speak(`${METAL_INFO[metal].name}. Major impacts: ${METAL_INFO[metal].impacts}`);
+      });
+    });
+    // hide skeleton & show cards
+    $('skeletonRow').style.display = 'none';
+    container.style.display = 'flex';
+  }
+
+  /********** Flip sound **********/
+  const flipAudio = (function(){
+    // tiny generated click sound via WebAudio oscillator
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    function play(){
+      try{
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.frequency.value = 950;
+        g.gain.value = 0.02;
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.2); o.stop(ctx.currentTime+0.25);
+      } catch(e){ /* ignore */ }
+    }
+    return play;
+  })();
+  function playFlipSound(){ flipAudio(); }
+
+  /********** TTS (Web Speech) **********/
+  let voiceLang = 'en-US'; // change to 'hi-IN' for hindi if available
+  function speak(txt){
+    if(!('speechSynthesis' in window)) return;
+    const utter = new SpeechSynthesisUtterance(txt);
+    utter.lang = voiceLang;
+    // pick first matching voice
+    const voices = speechSynthesis.getVoices();
+    if(voices && voices.length){
+      const v = voices.find(vo=>vo.lang.includes(voiceLang)) || voices[0];
+      if(v) utter.voice = v;
+    }
+    speechSynthesis.cancel(); // cancel previous
+    speechSynthesis.speak(utter);
+  }
+
+  /********** Simple ML Predictor (heuristic) **********/
+  function predictRisk(hmpi, age=30, waterSource='tap'){
+    // heuristic scoring:
+    // baseScore from HMPI (0-150) normalized
+    const base = clamp(hmpi, 0, 200);
+    // age multiplier: children & elderly more vulnerable
+    const ageFactor = (age <= 12 || age >= 65) ? 1.25 : 1.0;
+    // water source vulnerability
+    const sourceFactor = waterSource === 'ground' ? 1.05 : (waterSource==='surface' ? 1.15 : 1.0);
+    // risk percent 0-100
+    const raw = Math.min(100, Math.round((base/120)*100 * ageFactor * sourceFactor));
+    // map to risk bands
+    const band = raw > 80 ? 'Very High' : raw > 60 ? 'High' : raw > 40 ? 'Moderate' : raw > 20 ? 'Low' : 'Minimal';
+    return { percent: raw, band, explanation: `Based on HMPI (${hmpi}), age factor ${ageFactor.toFixed(2)}, source ${waterSource}` };
+  }
+
+  /********** Symptoms checker logic (rule-based) **********/
+  const SYMPTOM_MAP = {
+    'brain fog': ['pb','hg','mn'],
+    'kidney pain': ['cd','pb'],
+    'skin lesions': ['as','cr'],
+    'digestive issues': ['zn','cu'],
+    'tremors': ['hg','mn'],
+    'respiratory': ['cr','ni','cd']
+  };
+
+  function buildSymptoms(){
+    const wrap = $('symptomsList'); wrap.innerHTML='';
+    Object.keys(SYMPTOM_MAP).forEach(s=>{
+      const el = document.createElement('div'); el.className='symp'; el.innerText = s;
+      el.addEventListener('click',()=> el.classList.toggle('selected'));
+      wrap.appendChild(el);
+    });
+  }
+
+  function checkSymptoms(){
+    const selected = Array.from(document.querySelectorAll('.symp.selected')).map(x=>x.innerText);
+    if(!selected.length){ $('symptomsResult').innerText = 'Select symptoms first'; return; }
+    // tally metals
+    const tally = {};
+    selected.forEach(s=>{
+      SYMPTOM_MAP[s].forEach(m=> tally[m]=(tally[m]||0)+1);
+    });
+    // sort
+    const top = Object.keys(tally).sort((a,b)=>tally[b]-tally[a]);
+    if(!top.length){ $('symptomsResult').innerText = 'No likely metal found'; return; }
+    const likely = top.slice(0,3).map(m=>METAL_INFO[m].name + ` (${m.toUpperCase()})`).join(', ');
+    $('symptomsResult').innerHTML = `⟹ Likely exposures: <strong>${likely}</strong>`;
+  }
+
+  /********** Export PDF (jsPDF) **********/
+  async function exportPdf(regionName, hmpiVal, metalKey, risk, actions){
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit:'pt', format:'a4' });
+    doc.setFontSize(18); doc.text('Metalytics — Health Impact Report',40,60);
+    doc.setFontSize(12); doc.text(`Region: ${regionName}`,40,100);
+    doc.text(`HMPI: ${hmpiVal}`,40,120);
+    doc.text(`Selected Metal: ${METAL_INFO[metalKey]?.name || '—'}`,40,140);
+    doc.text(`Risk: ${risk.percent}% (${risk.band})`,40,160);
+    doc.text('Top recommended actions:',40,190);
+    actions.forEach((a,i)=> doc.text(`${i+1}. ${a}`, 50,210 + i*18));
+    const now = new Date().toLocaleString();
+    doc.setFontSize(10); doc.text(`Generated: ${now}`,40,740);
+    doc.save(`health_report_${regionName.replace(/\s+/g,'_')}_${metalKey||'all'}.pdf`);
+  }
+
+  /********** UI state and helpers **********/
+  let state = { selectedRegion:null, selectedMetal: 'pb', lastHMPI: 0 };
+
+  function updateSelectedRegion(r){
+    state.selectedRegion = r;
+    $('selectedRegionName').innerText = `Region: ${r || '—'}`;
+  }
+  function updateSelectedHMPI(h){ state.lastHMPI = h; $('selectedHMPI').innerText = `HMPI: ${h}`; }
+
+  function updateSelectedMetal(m){
+    state.selectedMetal = m;
+    // update risk display using lastHMPI, age, source
+    const age = Number($('predictAge').value) || 30;
+    const source = $('waterSource').value || 'tap';
+    const risk = predictRisk(Number(state.lastHMPI||0), age, source);
+    $('riskPercent').innerText = risk.percent + '%';
+    $('riskDetail').innerText = `${risk.band} — ${risk.explanation}`;
+    // update top actions
+    const actions = [
+      `Avoid using untreated water for drinking.`,
+      `Provide point-of-use filtration (reverse osmosis where applicable).`,
+      `Periodic medical screening for ${METAL_INFO[m].organs.join(', ')} functions.`
+    ];
+    $('preventActions').innerHTML = actions.map(a=>`<li>${a}</li>`).join('');
+  }
+
+  /********** Hook map circles to auto-open region & metal **********/
+  function attachMapClickBinding(){
+    // This function assumes your page has arrays `regions` and `circles` where circles correspond to regions order.
+    try{
+      if(!window.regions || !window.circles) return;
+      for(let i=0;i<window.circles.length && i<window.regions.length;i++){
+        const circle = window.circles[i];
+        const region = window.regions[i];
+        if(!circle || !region) continue;
+        // avoid duplicate binding
+        if(circle._healthBound) continue;
+        circle.on('click', ()=> {
+          // show the health section and set region info
+          const rname = region.name || region.region || 'Unknown';
+          const hmpiVal = region.hmpi && region.hmpi[$('yearSlider')?.value || (new Date().getFullYear())] || region.hmpi || 0;
+          updateSelectedRegion(rname);
+          updateSelectedHMPI(hmpiVal);
+          // pick the highest metal in region if available (if region.avgMetals exists)
+          let bestMetal = 'pb';
+          if(region.avgMetals){
+            const sorted = Object.entries(region.avgMetals).sort((a,b)=>b[1]-a[1]);
+            if(sorted.length) bestMetal = sorted[0][0];
+          }
+          // find card and flip it programmatically (visual cue)
+          const card = document.querySelector(`.flip-card[data-metal="${bestMetal}"]`);
+          if(card && !card.classList.contains('flipped')){
+            card.classList.add('flipped');
+            playFlipSound();
+            speak(`${METAL_INFO[bestMetal].name} is dominant in ${rname}. Key impacts: ${METAL_INFO[bestMetal].impacts}`);
+          }
+          // update UI risk
+          updateSelectedMetal(bestMetal);
+          // scroll to health section
+          document.getElementById('healthImpactWrap').scrollIntoView({behavior:'smooth', block:'center'});
+        });
+        circle._healthBound = true;
+      }
+    }catch(e){
+      console.warn('attachMapClickBinding error', e);
+    }
+  }
+
+  /********** Wire buttons / inputs **********/
+  buildCards();
+  buildSymptoms();
+
+  $('runPredict').addEventListener('click', ()=>{
+    const age = Number($('predictAge').value) || 30;
+    const source = $('waterSource').value;
+    const risk = predictRisk(Number(state.lastHMPI||0), age, source);
+    $('riskPercent').innerText = risk.percent + '%';
+    $('riskDetail').innerText = `${risk.band} — ${risk.explanation}`;
+  });
+
+  $('checkSymptomsBtn').addEventListener('click', ()=> checkSymptoms());
+
+  $('exportPdfBtn').addEventListener('click', ()=>{
+    const region = state.selectedRegion || 'Unknown';
+    const h = state.lastHMPI || 0;
+    const metal = state.selectedMetal || 'pb';
+    const age = Number($('predictAge').value) || 30;
+    const risk = predictRisk(h, age, $('waterSource').value||'tap');
+    const actions = Array.from(document.querySelectorAll('#preventActions li')).map(li=>li.innerText);
+    exportPdf(region, h, metal, risk, actions);
+  });
+
+  $('playNarrationBtn').addEventListener('click', ()=>{
+    const metal = state.selectedMetal || 'pb';
+    const region = state.selectedRegion || 'Unknown';
+    const text = `${METAL_INFO[metal].name}. In ${region}, HMPI is ${state.lastHMPI}. Major impacts: ${METAL_INFO[metal].impacts}. Recommended actions: avoid untreated water, filtration, and medical screening.`;
+    speak(text);
+  });
+
+  $('learnMoreBtn').addEventListener('click', ()=> {
+    const metal = state.selectedMetal || 'pb';
+    window.open(`https://en.wikipedia.org/wiki/${METAL_INFO[metal].name.split(' ')[0]}`, '_blank');
+  });
+
+  // attach symptom toggles
+  attachMapClickBinding();
+
+  // periodically attempt to attach if map circles created later
+  let tries = 0;
+  const attachInterval = setInterval(()=>{ attachMapClickBinding(); tries++; if(tries>10) clearInterval(attachInterval); }, 900);
+
+  // set initial state defaults
+  updateSelectedRegion('—');
+  updateSelectedHMPI(0);
+  updateSelectedMetal('pb');
+
+})();
+</script>
+<!-- ======= END: Health Impact - Flip Cards + Features ======= -->

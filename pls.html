@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Pollution Index Scale</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+     background: linear-gradient(135deg, #111827 0%, #dcfce7 100%);;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.1);
+      width: 550px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .card h2 {
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 20px;
+    }
+
+    .scale-bar {
+      position: relative;
+      width: 100%;
+      height: 20px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #ccc;
+      background: linear-gradient(
+        to right, 
+        #22c55e, #facc15, #f97316, #ef4444, #9333ea, #000000
+      );
+    }
+
+    .labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #555;
+      margin-top: 6px;
+    }
+
+    .legend {
+      text-align: left;
+      margin: 16px 0;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .legend span {
+      font-weight: bold;
+      margin-right: 4px;
+    }
+
+    .selectors {
+      display: flex;
+      justify-content: space-around;
+      margin: 15px 0;
+    }
+
+    select {
+      padding: 6px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+
+    .chart-container {
+      margin-top: 20px;
+    }
+
+    canvas {
+      max-width: 100%;
+    }
+
+    .btn {
+      background: #22c55e;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: 0.3s ease;
+      margin-top: 15px;
+    }
+
+    .btn:hover {
+      background: #16a34a;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>POLLUTION INDEX SCALE</h2>
+    <p class="subtitle">Understand HPI ranges from Safe to Critical.</p>
+
+    <!-- Gradient Scale Bar -->
+    <div class="scale-bar"></div>
+    <div class="labels">
+      <span>0</span>
+      <span>100</span>
+      <span>200</span>
+      <span>300</span>
+      <span>400</span>
+      <span>500+</span>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <p><span style="color:#22c55e">0–50:</span> Safe / Good</p>
+      <p><span style="color:#facc15">51–100:</span> Moderate</p>
+      <p><span style="color:#f97316">101–200:</span> Poor</p>
+      <p><span style="color:#ef4444">201–300:</span> Very Poor</p>
+      <p><span style="color:#9333ea">301–400:</span> Severe</p>
+      <p><span style="color:#000">401–500+:</span> Critical</p>
+    </div>
+
+    <!-- Dropdowns -->
+    <div class="selectors">
+      <div>
+        <label for="city"><b>City:</b></label><br>
+        <select id="city">
+          <option value="Delhi">Delhi</option>
+          <option value="Mumbai">Mumbai</option>
+          <option value="Chandigarh">Chandigarh</option>
+          <option value="Lucknow">Lucknow</option>
+          <option value="Chennai">Chennai</option>
+          <option value="Kolkata">Kolkata</option>
+          <option value=" Bengaluru"> Bengaluru</option>
+          <option value="Hyderabad">Hyderabad</option>
+          <option value=" Pune"> Pune</option>
+          <option value="Ahmedabad">Ahmedabad</option>
+          <option value="Jaipur">Jaipur</option>
+          <option value="Kanpur">Kanpur</option>
+          <option value="Agra">Agra</option>
+          <option value="Vadodara">Vadodara</option>
+          <option value="Jammu">Jammu</option>
+        </select>
+      </div>
+      <div>
+        <label for="year"><b>Year:</b></label><br>
+        <select id="year"></select>
+      </div>
+    </div>
+
+    <!-- Graphs -->
+    <div class="chart-container">
+      <h3 style="font-size:16px; margin-bottom:6px;">10-Year HPI Trend</h3>
+      <canvas id="lineChart"></canvas>
+    </div>
+
+    <div class="chart-container">
+      <h3 style="font-size:16px; margin-bottom:6px;">City Comparison</h3>
+      <canvas id="barChart"></canvas>
+    </div>
+
+    
+  </div>
+
+  <script>
+    // Example HPI data for 10 years (2015-2024)
+    const pollutionData = {
+      Delhi:        [300, 320, 310, 290, 270, 260, 280, 310, 330, 340],
+      Mumbai:       [120, 130, 125, 140, 135, 150, 160, 155, 170, 180],
+      Chandigarh:   [90, 100, 95, 110, 120, 115, 130, 125, 140, 150],
+      Lucknow:      [200, 210, 190, 220, 230, 240, 250, 260, 270, 280],
+      Kolkata:      [150, 145, 155, 160, 170, 165, 160, 175, 180, 190],
+      Chennai:      [90,  95,  100, 105, 110, 115, 120, 125, 130, 135],
+      Bengaluru:    [80,  85,  83,  90,  95,  100, 105, 110, 115, 120],
+      Hyderabad:    [110, 115, 120, 125, 130, 135, 140, 145, 150, 155],
+      Pune:         [70,  75,  80,  82,  85,  88,  90,  92,  95,  98],
+      Ahmedabad:    [130, 135, 140, 145, 150, 155, 160, 165, 170, 175],
+      Jaipur:       [140, 145, 150, 155, 160, 162, 165, 170, 175, 180],
+      Kanpur:       [180, 185, 190, 195, 200, 205, 210, 220, 230, 240],
+      Agra:         [160, 155, 158, 162, 168, 170, 175, 180, 185, 190],
+      Patna:        [170, 175, 180, 185, 190, 195, 200, 205, 210, 215],
+      Vadodara:     [100, 105, 110, 115, 120, 125, 130, 135, 140, 145],
+      Jammu:        [80, 85, 88, 92,95, 78, 90, 95,88,93]
+}
+
+    
+
+    const years = ["2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"];
+
+    // Fill Year dropdown
+    const yearSelect = document.getElementById("year");
+    years.forEach((y, i) => {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = y;
+      yearSelect.appendChild(opt);
+    });
+    yearSelect.value = 9; // Default 2024
+
+    // Line Chart Setup
+    const ctxLine = document.getElementById('lineChart');
+    const lineChart = new Chart(ctxLine, {
+      type: 'line',
+      data: {
+        labels: years,
+        datasets: [{
+          label: 'HPI Value',
+          data: pollutionData["Delhi"], // default city
+          borderColor: '#ef4444',
+          backgroundColor: 'rgba(239,68,68,0.2)',
+          tension: 0.3,
+          fill: true,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false }
+        },
+        scales: {
+          y: { beginAtZero: true, max: 400 }
+        }
+      }
+    });
+
+    // Bar Chart Setup
+    // Function to get color based on HPI value
+function getColor(hpi) {
+  if (hpi <= 50) return '#22c55e';       // Safe
+  else if (hpi <= 100) return '#facc15'; // Moderate
+  else if (hpi <= 200) return '#f97316'; // Poor
+  else if (hpi <= 300) return '#ef4444'; // Very Poor
+  else if (hpi <= 400) return '#9333ea'; // Severe
+  else return '#000000';                 // Critical
+}
+
+// Bar Chart Setup
+const ctxBar = document.getElementById('barChart');
+const initialYearIndex = 9; // Default to 2024
+const initialData = Object.values(pollutionData).map(cityData => cityData[initialYearIndex]);
+const initialColors = initialData.map(hpi => getColor(hpi));
+
+const barChart = new Chart(ctxBar, {
+  type: 'bar',
+  data: {
+    labels: Object.keys(pollutionData),
+    datasets: [{
+      label: 'HPI (' + years[initialYearIndex] + ')',
+      data: initialData,
+      backgroundColor: initialColors
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false }
+    },
+    scales: {
+      y: { beginAtZero: true, max: 500 }
+    }
+  }
+});
+
+    // Event Listeners
+    document.getElementById("city").addEventListener("change", function() {
+      const city = this.value;
+      lineChart.data.datasets[0].data = pollutionData[city];
+      lineChart.update();
+    });
+
+    document.getElementById("year").addEventListener("change", function() {
+      const yearIndex = parseInt(this.value);
+      barChart.data.datasets[0].data = Object.values(pollutionData).map(cityData => cityData[yearIndex]);
+      barChart.data.datasets[0].label = "HPI (" + years[yearIndex] + ")";
+      barChart.update();
+    });
+  </script>
+</body>
+</html>

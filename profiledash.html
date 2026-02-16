@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>User Profile</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #a7f3d0, #bfdbfe);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Floating background text animation */
+    .floating {
+      position: absolute;
+      font-size: 20px;
+      font-weight: bold;
+      color: rgba(6, 95, 70, 0.3);
+      animation: float 12s linear infinite;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    @keyframes float {
+      0% { transform: translateY(0) translateX(0); opacity: 0; }
+      20% { opacity: 1; }
+      50% { transform: translateY(-250px) translateX(100px); opacity: 0.7; }
+      100% { transform: translateY(-500px) translateX(-150px); opacity: 0; }
+    }
+
+    .card {
+      background: white;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.25);
+      width: 360px;
+      opacity: 0;
+      transform: translateY(50px);
+      animation: fadeInUp 1s forwards;
+    }
+
+    @keyframes fadeInUp {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    h2 {
+      color: #065f46;
+      text-align: center;
+      animation: fadeIn 1.2s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    input, button {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #16a34a;
+      box-shadow: 0 0 5px rgba(22,163,74,0.5);
+    }
+
+    button {
+      background: #16a34a;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #15803d;
+      transform: scale(1.05);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+
+    .logout {
+      background: #dc2626;
+    }
+
+    .logout:hover {
+      background: #b91c1c;
+    }
+
+    .edit {
+      background: #2563eb;
+    }
+
+    .edit:hover {
+      background: #1d4ed8;
+    }
+  </style>
+</head>
+<body>
+  <!-- Floating background text -->
+  <div class="floating" style="top:80%;left:10%;">Metalytics</div>
+  <div class="floating" style="top:90%;left:50%;">Metalytics</div>
+  <div class="floating" style="top:85%;left:80%;">Metalytics</div>
+  <div class="floating" style="top:85%;left:60%;">Metalytics</div>
+
+  <div class="card">
+    <h2>👤 Your Profile</h2>
+
+    <!-- Displayed Info -->
+    <div id="profileInfo" style="display:none;">
+      <p><strong>Name:</strong> <span id="pName"></span></p>
+      <p><strong>Email:</strong> <span id="pEmail"></span></p>
+      <p><strong>Age:</strong> <span id="pAge"></span></p>
+      <p><strong>Profession:</strong> <span id="pProfession"></span></p>
+      <p><strong>City:</strong> <span id="pCity"></span></p>
+
+      <button class="edit" id="editBtn">Edit Profile</button>
+      <button id="goHomeBtn">Go to Dashboard</button>
+      <button class="logout" id="logoutBtn">Logout</button>
+    </div>
+
+    <!-- Input Form -->
+    <div id="profileForm">
+      <input type="text" id="name" placeholder="Full Name" required>
+      <input type="number" id="age" placeholder="Age" required>
+      <input type="text" id="profession" placeholder="Profession" required>
+      <input type="text" id="city" placeholder="City" required>
+      <button id="saveBtn">Save Profile</button>
+    </div>
+  </div>
+  
+  <script type="module">
+    import { auth, db } from "./firebase.js";
+    import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+    import { signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+    const profileInfo = document.getElementById("profileInfo");
+    const profileForm = document.getElementById("profileForm");
+
+    const nameInput = document.getElementById("name");
+    const ageInput = document.getElementById("age");
+    const cityInput = document.getElementById("city");
+    const professionInput = document.getElementById("profession");
+
+    const pName = document.getElementById("pName");
+    const pEmail = document.getElementById("pEmail");
+    const pAge = document.getElementById("pAge");
+    const pCity = document.getElementById("pCity");
+    const pProfession = document.getElementById("pProfession");
+
+    const saveBtn = document.getElementById("saveBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const goHomeBtn = document.getElementById("goHomeBtn");
+    const editBtn = document.getElementById("editBtn");
+
+    let currentUser;
+
+    // Track login state
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = "login.html";
+        return;
+      }
+
+      currentUser = user;
+      const userDoc = doc(db, "users", user.uid);
+      const snap = await getDoc(userDoc);
+
+      if (snap.exists()) {
+        const data = snap.data();
+        pName.textContent = data.name || "Not set";
+        pEmail.textContent = user.email;
+        pAge.textContent = data.age || "Not set";
+        pCity.textContent = data.city || "Not set";
+        pProfession.textContent = data.profession || "Not set";
+
+        profileForm.style.display = "none";
+        profileInfo.style.display = "block";
+      } else {
+        profileForm.style.display = "block";
+      }
+    });
+
+    // Save or Update profile
+    saveBtn.addEventListener("click", async () => {
+      if (!currentUser) return;
+
+      try {
+        await setDoc(doc(db, "users", currentUser.uid), {
+          name: nameInput.value,
+          email: currentUser.email,
+          age: ageInput.value,
+          city: cityInput.value,
+          profession: professionInput.value
+        });
+
+        alert("✅ Profile saved successfully!");
+        window.location.reload(); // reload to show updated data
+      } catch (err) {
+        alert("⚠️ Error saving profile: " + err.message);
+      }
+    });
+
+    // Edit profile
+    editBtn.addEventListener("click", () => {
+      profileInfo.style.display = "none";
+      profileForm.style.display = "block";
+
+      // Pre-fill existing data
+      nameInput.value = pName.textContent;
+      ageInput.value = pAge.textContent;
+      cityInput.value = pCity.textContent;
+      professionInput.value = pProfession.textContent;
+    });
+
+    // Logout
+    logoutBtn.addEventListener("click", async () => {
+      await signOut(auth);
+      window.location.href = "login.html";
+    });
+
+    // Go to home
+    goHomeBtn.addEventListener("click", () => {
+      window.location.href = "home1.html";
+    });
+  </script>
+</body>
+</html>

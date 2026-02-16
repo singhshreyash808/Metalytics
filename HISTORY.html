@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+  
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+       background: linear-gradient(to right,  #0c1018 0%, #dcfce7 100%);
+      padding: 40px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #cfdacf;
+      margin-bottom: 40px;
+    }
+
+    .card-container {
+      max-width: 1000px;
+      margin: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 30px;
+    }
+
+    .card {
+      background-color: #fff;
+      border-radius: 10px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      padding: 20px;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #1b5e20;
+    }
+
+    .commodity-tag {
+      display: inline-block;
+      background-color: #c8e6c9;
+      color: #2e7d32;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      margin-top: 10px;
+    }
+
+    .card-content {
+      margin-top: 15px;
+      font-size: 14px;
+      color: #444;
+      display: none;
+    }
+
+    .card.active .card-content {
+      display: block;
+    }
+  </style>
+
+
+  <h1>HISTORY</h1>
+
+  <div class="card-container">
+
+    
+    <div class="card" onclick="toggleCard(this)">
+      <h2>STUDY</h2>
+      <span class="commodity-tag">study</span>
+      <div class="card-content">
+        <p> <a href="historycontent.html" target="_blank"></a></p>
+      </div>
+    </div>
+
+    <div class="card" onclick="toggleCard(this)">
+      <h2>PAST TREND</h2>
+      <span class="commodity-tag">PAST TREND</span>
+      <div class="card-content">
+        <p><a href="https://www.kisantak.in" target="_blank">Read more</a></p>
+      </div>
+    </div>
+
+    
+    
+
+    
+  <script>
+    function toggleCard(card) {
+      card.classList.toggle('active');
+    }
+  </script>
+
+</body>
+</html>
+
+</body>
+</html>

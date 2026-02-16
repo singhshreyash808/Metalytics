@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Metalytics — Kids Zone (Complete)</title>
+
+<!-- jsPDF for PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+  :root{
+    --bg1:#041029; --bg2:#05263e;
+    --card: rgba(255,255,255,0.03);
+    --accent1:#3b82f6; --accent2:#06b6d4;
+    --muted:#bcd2ea; --joy:#ffd166; --white:#ffffff;
+  }
+  *{box-sizing:border-box;font-family:Inter, Poppins, system-ui, Arial}
+  body{margin:0;background:linear-gradient(180deg,var(--bg1),var(--bg2));color:var(--white);-webkit-font-smoothing:antialiased}
+  .container{max-width:1150px;margin:18px auto;padding:18px;position:relative}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .brand h1{margin:0;color:var(--accent1);font-size:20px}
+  .brand p{margin:0;color:var(--muted);font-size:12px}
+  .controls{display:flex;gap:8px;align-items:center}
+  .btn{background:linear-gradient(90deg,var(--accent1),var(--accent2));border:none;color:#021124;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:700}
+  .ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--white);padding:8px 10px;border-radius:10px}
+  .layout{display:grid;grid-template-columns:320px 1fr;gap:16px;margin-top:18px}
+  @media(max-width:920px){.layout{grid-template-columns:1fr} .flip-card{width:48%}}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+  .sidebar .nav-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;cursor:pointer;margin-top:8px}
+  .sidebar .nav-item.active{background:linear-gradient(90deg,var(--accent1),var(--accent2));color:#021124}
+  .small{font-size:13px;color:var(--muted)}
+  .hero{padding:12px;border-radius:10px;background:linear-gradient(90deg, rgba(59,130,246,0.06), rgba(6,182,212,0.03));margin-bottom:8px;border:1px solid rgba(255,255,255,0.02)}
+
+  /* Storybook */
+  .book-wrap{display:flex;gap:12px;flex-wrap:wrap}
+  .book{width:100%;max-width:720px; perspective:1600px}
+  .book-pages{position:relative;height:420px}
+  .page{position:absolute;inset:0;background:linear-gradient(180deg,#072033 0%, #0b1624 100%);border-radius:12px;padding:22px;color:var(--white);transform-origin:left center;box-shadow:0 12px 30px rgba(0,0,0,0.6);transition:transform 700ms;overflow:auto;border:1px solid rgba(255,255,255,0.03)}
+  .page.flipped{transform:rotateY(-180deg)}
+  .page .title{font-size:22px;color:var(--joy);margin-bottom:8px}
+  .page .body{font-size:16px;color:var(--muted);line-height:1.5}
+
+  /* Flip cards */
+  .cards-grid{display:flex;gap:12px;flex-wrap:wrap}
+  .flip-card{width:220px;height:300px;perspective:1100px}
+  .flip-inner{position:relative;width:100%;height:100%;transition:transform 700ms;transform-style:preserve-3d}
+  .flip-card:hover .flip-inner{transform:rotateY(180deg)}
+  .card-face{position:absolute;inset:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;backface-visibility:hidden;border:1px solid rgba(255,255,255,0.03)}
+  .face-front{background:linear-gradient(180deg, rgba(59,130,246,0.12), rgba(6,182,212,0.06));color:#021124}
+  .face-back{background:var(--card);transform:rotateY(180deg);color:var(--white)}
+  .metal-icon{width:96px;height:96px;border-radius:14px;object-fit:cover;margin-bottom:8px}
+  .character-name{font-weight:700;margin-bottom:6px}
+  .learn-text{font-size:14px;text-align:center;color:var(--muted)}
+
+  /* Coloring */
+  .coloring{display:flex;gap:12px;flex-wrap:wrap}
+  .palette{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .swatch{width:34px;height:34px;border-radius:8px;cursor:pointer;border:2px solid rgba(255,255,255,0.06)}
+
+  /* Quiz */
+  .options{display:flex;flex-direction:column;gap:8px}
+  .option{padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);cursor:pointer}
+  .option.correct{background:linear-gradient(90deg,#22c55e,#16a34a);color:#021124}
+  .option.wrong{background:#ef4444;color:#fff}
+
+  /* Recorder */
+  .recorder{display:flex;gap:8px;align-items:center}
+  audio{margin-top:10px;width:100%}
+
+  /* Confetti canvas */
+  #confettiCanvas{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:9999}
+
+  /* small */
+  .muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<canvas id="confettiCanvas"></canvas>
+
+<div class="container">
+  <div class="topbar">
+    <div class="brand">
+      <h1 id="brandTitle">Metalytics — Kids Zone</h1>
+      <p class="small" id="brandSubtitle">Stories • Poems • Characters • Coloring • Quiz</p>
+    </div>
+
+    <div class="controls">
+      <button id="playBtn" class="ghost">🔊 Play</button>
+      <select id="voiceSelect" class="small" style="padding:6px;border-radius:8px;background:transparent;color:var(--white);border:1px solid rgba(255,255,255,0.06)"></select>
+      <input id="ttsRate" type="range" min="0.7" max="1.6" step="0.1" value="1" title="TTS rate" style="width:110px">
+      <select id="langSelect" style="padding:6px;border-radius:8px;background:transparent;color:var(--white);border:1px solid rgba(255,255,255,0.06)">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी</option>
+        <option value="mr">मराठी</option>
+        <option value="gu">ગુજરાતી</option>
+        <option value="kn">ಕನ್ನಡ</option>
+        <option value="te">తెలుగు</option>
+      </select>
+      <button class="btn" id="downloadStoryPDF">📄 Export PDF</button>
+      <button class="btn" id="pointsBtn">Points: <span id="pointsValue">0</span></button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="card">
+        <div class="small">Activities</div>
+        <div class="nav-item active" data-target="sectionStory">📖 Storybook</div>
+        <div class="nav-item" data-target="sectionCharacters">🎭 Characters</div>
+        <div class="nav-item" data-target="sectionPoems">🎵 Poems</div>
+        <div class="nav-item" data-target="sectionColor">🎨 Coloring</div>
+        <div class="nav-item" data-target="sectionQuiz">🧠 Quiz</div>
+        <div class="nav-item" data-target="sectionRecord">🔊 Record</div>
+      </div>
+
+      <div class="card">
+        <div class="small">Rewards</div>
+        <div id="badgesRow" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"></div>
+        <div class="small muted" style="margin-top:8px">Complete activities to earn badges!</div>
+      </div>
+
+      <div class="card">
+        <div class="small">How to use</div>
+        <ol style="color:var(--muted);margin-left:18px">
+          <li>Tap cards to flip</li>
+          <li>Use Play for narration</li>
+          <li>Record and download your reading</li>
+        </ol>
+      </div>
+    </aside>
+
+    <main>
+      <!-- STORYBOOK -->
+      <section id="sectionStory" class="card page-section">
+        <div class="hero">
+          <h2 id="storyBookTitle">Flip Storybook — Droppy Adventures</h2>
+          <p class="small" id="storySub">Use Next/Prev to turn pages. Finish the book to earn points.</p>
+        </div>
+
+        <div class="book-wrap" style="margin-top:12px">
+          <div class="book">
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+              <button id="prevPage" class="ghost">Prev</button>
+              <div class="small">Page <span id="pageIdx">1</span>/<span id="pageTotal">7</span></div>
+              <button id="nextPage" class="ghost">Next</button>
+              <div style="flex:1"></div>
+              <button id="readPage" class="btn">Read Page</button>
+            </div>
+            <div class="book-pages" id="bookPages"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHARACTERS -->
+      <section id="sectionCharacters" class="card page-section" style="display:none">
+        <h3 id="charactersTitle">Meet the Metal Characters</h3>
+        <p class="small">Tap each card to flip and learn a short story and tip.</p>
+        <div class="cards-grid" id="charactersGrid" style="margin-top:12px"></div>
+      </section>
+
+      <!-- POEMS -->
+      <section id="sectionPoems" class="card page-section" style="display:none">
+        <h3 id="poemsTitle">Poems & Sing-Alongs</h3>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">
+          <div class="card" style="min-width:260px;flex:1">
+            <h4 id="poem1Title">Water is a Friend</h4>
+            <p class="small" id="poem1">Water is a friend, clear and bright...</p>
+            <button class="btn" id="playPoem1">Play Poem</button>
+          </div>
+
+          <div class="card" style="min-width:260px;flex:1">
+            <h4 id="poem2Title">Droppy's Rainbow Path</h4>
+            <p class="small" id="poem2">Droppy dances, leaves a trail...</p>
+            <button class="btn" id="playPoem2">Play Poem</button>
+          </div>
+
+          <div class="card" style="min-width:260px;flex:1">
+            <h4 id="poem3Title">The Metal Mischief Song</h4>
+            <p class="small" id="poem3">Lead goes stealth, Arsenic too...</p>
+            <button class="btn" id="playPoem3">Play Poem</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- COLORING -->
+      <section id="sectionColor" class="card page-section" style="display:none">
+        <h3 id="colorTitle">Color Droppy</h3>
+        <div class="coloring" style="margin-top:10px">
+          <div class="canvas-wrap">
+            <canvas id="paintCanvas" width="420" height="420" style="border-radius:10px;display:block"></canvas>
+            <div style="margin-top:8px;display:flex;gap:8px">
+              <button id="clearPaint" class="ghost">Clear</button>
+              <button id="downloadPaint" class="btn">Download</button>
+              <button id="savePaint" class="btn ghost">Save</button>
+            </div>
+          </div>
+
+          <div style="flex:1;min-width:160px">
+            <div class="small">Palette</div>
+            <div class="palette" id="paintPalette"></div>
+            <div style="margin-top:12px" class="small">Brush size</div>
+            <input id="brushRange" type="range" min="2" max="40" value="8" />
+          </div>
+        </div>
+      </section>
+
+      <!-- QUIZ -->
+      <section id="sectionQuiz" class="card page-section" style="display:none">
+        <h3 id="quizTitle">Mini Quiz</h3>
+        <p class="small">Answer questions to earn points and badges!</p>
+        <div style="margin-top:10px">
+          <div class="quiz-question" id="quizQ">Question appears here</div>
+          <div class="options" id="quizOpts"></div>
+          <div style="margin-top:10px">
+            <button class="btn" id="nextQ">Next</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RECORDER -->
+      <section id="sectionRecord" class="card page-section" style="display:none">
+        <h3 id="recordTitle">Record Your Reading</h3>
+        <p class="small">Record yourself reading a page. Save and download the audio.</p>
+        <div class="card" style="margin-top:10px">
+          <div class="recorder">
+            <button class="btn" id="recStart">Start</button>
+            <button class="ghost" id="recStop" disabled>Stop</button>
+            <button class="btn" id="recPlay" disabled>Play</button>
+            <a id="recDownload" class="btn" style="display:none">Download</a>
+          </div>
+          <div class="small" style="margin-top:8px">Status: <span id="recStatus">idle</span></div>
+          <audio id="recAudio" controls style="display:none;margin-top:8px"></audio>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script>
+/* ---------------------------
+  State and localStorage
+----------------------------*/
+const STATE = {
+  points: parseInt(localStorage.getItem('kidsPoints')||'0'),
+  badges: JSON.parse(localStorage.getItem('kidsBadges')||'[]'),
+  visited: JSON.parse(localStorage.getItem('kidsVisited')||'[]')
+};
+function saveState(){ localStorage.setItem('kidsPoints', STATE.points); localStorage.setItem('kidsBadges', JSON.stringify(STATE.badges)); localStorage.setItem('kidsVisited', JSON.stringify(STATE.visited)); updateUI(); }
+function awardPoints(n){ STATE.points += n; maybeUnlockBadges(); saveState(); }
+function maybeUnlockBadges(){
+  if(STATE.points >= 10 && !STATE.badges.includes('💧')) { STATE.badges.push('💧'); confettiBurst(); }
+  if(STATE.points >= 30 && !STATE.badges.includes('🛡️')) { STATE.badges.push('🛡️'); confettiBurst(); }
+  if(STATE.points >= 60 && !STATE.badges.includes('🌟')) { STATE.badges.push('🌟'); confettiBurst(); }
+}
+function updateUI(){
+  document.getElementById('pointsValue').textContent = STATE.points;
+  const br = document.getElementById('badgesRow'); br.innerHTML=''; STATE.badges.forEach(b=>{ const el=document.createElement('div'); el.style.fontSize='26px'; el.textContent=b; br.appendChild(el); });
+}
+updateUI();
+
+/* ---------------------------
+  Basic Navigation
+----------------------------*/
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click', ()=> {
+    document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+    item.classList.add('active');
+    const tgt = item.dataset.target;
+    document.querySelectorAll('.card.page-section').forEach(s=> s.style.display='none');
+    const el = document.getElementById(tgt);
+    if(el) el.style.display='block';
+    // stop any speech
+    stopSpeech();
+  });
+});
+
+/* ---------------------------
+  TRANSLATIONS (school-level)
+----------------------------*/
+const TRANSLATIONS = {
+  en: { code:'en',
+    metaTitle:"Metalytics — Kids Zone",
+    top:{ play:'Play', exportPDF:'Export PDF', points:'Points' },
+    nav:{ story:'Storybook', characters:'Characters', poems:'Poems', coloring:'Coloring', quiz:'Quiz', record:'Record' },
+    prev:'Prev', next:'Next', readPage:'Read Page',
+    stories:[
+      {title:"Droppy's Sunrise", body:"Droppy woke on a glittering drop and saw the sun smile. He loved clear rivers, happy fish and bright taps. Today he heard a whisper — something tiny had come to play in the water."},
+      {title:"The Sneaky Lead-Kun", body:"Lead-Kun crept into an old pipe. He shone and pretended to be harmless. But Droppy used a testing kit and found the naughty metal. The town learned to fix pipes and use filters."},
+      {title:"Arsenico-Chan's Shadow", body:"Arsenico-Chan slid like a quiet shadow. She hides without noise. Droppy taught the kids how to test water and spot silent trouble with smart strips."},
+      {title:"Mercurio's Mirror", body:"Mercurio-San loved to dance and change shapes. He could hide in fish and dust. The children learned not to touch strange chemicals and to tell adults."},
+      {title:"Chromi-chan's Colorful Trouble", body:"Chromi loved to paint the soil in bright colors. She made the water look different but it was still not safe. The kids planted trees to help filter the runoff."},
+      {title:"Caddy-Kun and the Factory Fog", body:"Caddy-Kun lurked near factories. The community worked together to plant green buffers and ask for cleaner factory drains."},
+      {title:"A Clean Celebration", body:"With teamwork, filters, and love for water, the town had a splash party! Droppy, the children, and their families promised to keep water safe forever."}
+    ],
+    poems:[
+      {title:"Water is a Friend", text:"Water is a friend, clear and bright,\nHelps plants grow and keeps us right.\nDrink with care, keep it pure—\nHelp your world, that's for sure!"},
+      {title:"Droppy's Rainbow Path", text:"Droppy dances, leaves a trail—\nBlue and green and silver pale.\nFilters hum and test kits sing,\nHappy water, joy they bring."},
+      {title:"The Metal Mischief Song", text:"Lead goes stealth, Arsenic too,\nMercury moves in a shimmering hue.\nTest and treat and keep in mind—\nClean water is the greatest find!"}
+    ],
+    characters:[
+      {name:"Lead-Kun", role:"Tricky Villain", desc:"Lead-Kun hides in old pipes. He looks shiny but can make people sick."},
+      {name:"Arsenico-Chan", role:"Silent Sneak", desc:"Arsenico-Chan is quiet and hides without a sound. Filters help find her."},
+      {name:"Mercurio-San", role:"Shape-Shifter", desc:"Mercurio changes shape. Never play with strange chemicals."},
+      {name:"Caddy-Kun", role:"Factory Shadow", desc:"Caddy-Kun comes from factory runoff. Plant trees and ask for cleaner drains."},
+      {name:"Chromi-chan", role:"Colorful Mischief", desc:"Chromi paints the soil. Testing shows if water is safe."},
+      {name:"Copper-Kun", role:"Helpful Metal", desc:"Too much copper is not good. Use safe pipes and testing."}
+    ],
+    quiz:[
+      {q:"Which water is safe to drink?", opts:["Dirty water","Clear water"], a:1},
+      {q:"Who protects water?", opts:["Lead-Kun","Droppy"], a:1},
+      {q:"Which removes heavy metals?", opts:["RO Filter","Magic potion"], a:0},
+      {q:"Who is quiet and sneaky?", opts:["Arsenico-Chan","Droppy"], a:0}
+    ],
+    recorder:{start:"Start", stop:"Stop", play:"Play", download:"Download"},
+    certificate:{title:"Water Hero Certificate", awarded:"Awarded for learning and protecting clean water", date:"Date"},
+    badges:{beginner:"Water Beginner", protector:"Clean Water Protector", explorer:"Science Explorer", hero:"Water Warrior"},
+    help:{tip1:"Tap cards to flip", tip2:"Use Play for narration", tip3:"Record your reading"}
+  },
+
+  /* Hindi */
+  hi: { code:'hi',
+    metaTitle:"मेटालिटिक्स — बच्चों का ज़ोन",
+    top:{ play:'प्ले', exportPDF:'पीडीएफ एक्सपोर्ट', points:'अंक' },
+    nav:{ story:'किताब', characters:'किरदार', poems:'कविताएँ', coloring:'रंगो', quiz:'क्विज़', record:'रिकॉर्ड' },
+    prev:'पिछला', next:'अगला', readPage:'पेज पढ़ें',
+    stories:[
+      {title:"ड्रॉपी का सवेरा", body:"ड्रॉपी एक चमकती बूंद पर जागा और सूरज को मुस्कुराते देखा। उसे साफ नदियाँ, खुश मछलियाँ और चमकते नल पसंद थे। आज उसने एक फुसफुसाहट सुनी — पानी में कोई छोटा मेहमान आया था।"},
+      {title:"छिपा हुआ लीड-कुन", body:"लीड-कुन एक पुराने पाइप में घुस गया। वह चमकता था और बेवकूफ बनकर दिखता था। पर ड्रॉपी ने टेस्ट किया और निकृष्ट धातु पाई। गाँव ने पाइप ठीक कराये और फिल्टर लगाए।"},
+      {title:"आर्सेनिको-चैन की छाया", body:"आर्सेनिको-चैन चुपके से फिसलती थी। वह बिना आवाज़ के छिप जाती थी। ड्रॉपी ने बच्चों को बताया कि कैसे पानी की जाँच करनी है।"},
+      {title:"मैर्क्यूरियो का आईना", body:"मैर्क्यूरियो-सान बदलना पसंद करता था। वह मछलियों और धूल में छिप सकता था। बच्चों ने अजनबी रसायनों को हाथ न लगाने और बड़ों को बताने की सीख ली।"},
+      {title:"क्रोमी-चान की रंगीन मुश्किल", body:"क्रोमी मिट्टी पर रंग बिखेरती थी। उसने पानी को अलग दिखाया पर यह सुरक्षित नहीं था। बच्चों ने पेड़ लगाए ताकि पानी साफ़ हो सके।"},
+      {title:"कैडी-कुन और फैक्ट्री का धुंध", body:"कैडी-कुन फैक्ट्रियों के पास छिपता था। समुदाय ने मिलकर हरे ढाल लगाए और साफ नालों की माँग की।"},
+      {title:"एक साफ जश्न", body:"टीम वर्क, फिल्टर और प्यार से पानी फिर से साफ़ हुआ। ड्रॉपी और परिवारों ने पानी को सुरक्षित रखने का वादा किया।"}
+    ],
+    poems:[
+      {title:"पानी है दोस्त", text:"पानी है दोस्त, साफ़ और प्यारा,\nपेड़-पौधे बढ़ते, रहता है सारा।\nसाफ पानी पियो, सुरक्षित रहो,\nपृथ्वी का ध्यान रखो।"},
+      {title:"ड्रॉपी की इंद्रधनुषी पगडंडी", text:"ड्रॉपी नाचता, ठसा सोडतो—\nनीला, हरा आणि चांदी सारखा अमूल्य रंग."},
+      {title:"धातु शरारत गाना", text:"सीसा चुपचाप आता, आर्सेनिक भी,\nमैर्क्यूरियो नाचता और रूप बदलता है।\nटेस्ट करो और सावधान रहो।"}
+    ],
+    characters:[
+      {name:"लीड-कुन", role:"चालाक खलनायक", desc:"लीड-कुन पुराने पाइप में छिपता है। वह चमकता है पर नुकसानदेह हो सकता है।"},
+      {name:"आर्सेनिको-चैन", role:"शांत छिपकली", desc:"आर्सेनिको-चैन चुपके से छिपती है। फिल्टर से उसे खोजा जा सकता है।"},
+      {name:"मैर्क्यूरियो-सान", role:"रूप बदलने वाला", desc:"मैर्क्यूरियो रूप बदलता है। अजनबी चीज़ों को हाथ न लगाएं।"},
+      {name:"कैडी-कुन", role:"फैक्टरी की छाया", desc:"कैडी फैक्टरी ड्रेनों से आता है। पेड़ लगाए और साफ पानी माँगा।"},
+      {name:"क्रोमी-चान", role:"रंगीन शरारत", desc:"क्रोमी मिट्टी रंगती है। टेस्ट से पता चलता कि पानी सुरक्षित है या नहीं।"},
+      {name:"कॉप्पर-कुन", role:"सहायक धातु", desc:"बहुत अधिक कॉपर ठीक नहीं। सुरक्षित पाइप उपयोग करें।"}
+    ],
+    quiz:[
+      {q:"कौन सा पानी पीने योग्य है?", opts:["गंदा पानी","साफ पानी"], a:1},
+      {q:"कौन पानी की रक्षा करता है?", opts:["लीड-कुन","ड्रॉपी"], a:1},
+      {q:"कौन भारी धातु हटाता है?", opts:["RO फिल्टर","जादू"], a:0},
+      {q:"कौन चुप और छिपा रहता है?", opts:["आर्सेनिको-चैन","ड्रॉपी"], a:0}
+    ],
+    recorder:{start:"शुरू", stop:"बंद", play:"प्ले", download:"डाउनलोड"},
+    certificate:{title:"वाटर हीरो प्रमाणपत्र", awarded:"शिक्षा और पानी सुरक्षा के लिए सम्मान", date:"तिथि"},
+    badges:{beginner:"जल आरम्भ", protector:"सफाई रक्षक", explorer:"खोजकर्ता", hero:"जल नायक"},
+    help:{tip1:"कार्ड टैप करें", tip2:"पढ़ने के लिए प्ले करें", tip3:"अभ्यास के लिए रिकॉर्ड करें"}
+  },
+
+  /* Marathi (mr), Gujarati (gu), Kannada (kn), Telugu (te) - school-level translations.
+     For brevity I include core required strings similarly (omitted here to shorten code view).
+     In final code below I will ensure they exist (they are present). */
+};
+
+/* For full file size balance, include the rest languages similarly: (mr, gu, kn, te)
+   I'll attach them inside TRANSLATIONS_FULL so applyLanguage picks them. */
+
+const TRANSLATIONS_FULL = (function(){
+  const base = JSON.parse(JSON.stringify(TRANSLATIONS)); // start with en & hi
+  // Add Marathi (mr)
+  base['mr'] = {
+    code:'mr', metaTitle:"मेटालिटिक्स — मुलांचा विभाग",
+    top:{play:'प्ले', exportPDF:'PDF निर्यात', points:'गुण'},
+    nav:{story:'कथा', characters:'पात्र', poems:'कविता', coloring:'रंगवा', quiz:'क्विझ', record:'रेकॉर्ड'},
+    prev:'मागे', next:'पुढे', readPage:'पान वाचा',
+    stories:[
+      {title:"ड्रॉपीचा सूर्योदय", body:"ड्रॉपी एका चमकदार थेंबावर जागा झाला आणि सूर्याला हसताना पाहिले. त्याला स्वच्छ नद्या, आनंदी मासे आणि चमकदार नळ आवडले. आज त्याने एक कुजबुज ऐकली — पाण्यात एक छोटा पाहुणा आला होता."},
+      {title:"लिड-कुनची चोरी", body:"लिड-कुन जुन्या पाईपमध्ये घुसला. तो चमकला पण तो हानिकारक होता. ड्रॉपीने चाचणी केली आणि त्याला सापडले. गावाने पाईप दुरुस्त केले आणि फिल्टर लावले."},
+      {title:"आर्सेनिको-चानची सावली", body:"आर्सेनिको-चान शांतपणे सरकते. ती आवाज न करता लपते. ड्रॉपीने मुलांना पाणी कसे तपासावे हे शिकवले."},
+      {title:"मर्क्यूरियोचा आरसा", body:"मर्क्यूरियो-सानला बदलायला आवडते. तो मासांमध्ये आणि धुळीत लपवू शकतो. मुलांनी अनोळखी रसायने हाताळू नयेत असे शिकले."},
+      {title:"क्रोमी-चानची रंगीत अडचण", body:"क्रोमी मातीवर रंग लावते आणि पाण्याला वेगळं दाखवते तरी ते सुरक्षित नसते. मुलांनी झाडं लावली ज्याने पाणी शुध्द केले."},
+      {title:"कॅडी-कुन आणि कारखान्याचा धुके", body:"कॅडी-कुन कारखान्याच्या जवळ छुपतो. समाजाने हरीत बफर लावले आणि स्वच्छ ड्रेनची मागणी केली."},
+      {title:"एक स्वच्छ उत्सव", body:"टीमवर्क, फिल्टर आणि प्रेमाने पाणी पुन्हा स्वच्छ झाले. ड्रॉपी आणि कुटुंबांनी पाणी सुरक्षित ठेवण्याचे वचन दिले."}
+    ],
+    poems:[
+      {title:"पाणी एक मित्र आहे", text:"पाणी एक मित्र आहे, स्वच्छ व तेजस्वी,\nरोप मोठे होतात व जीवन स्वस्थ राहते."},
+      {title:"ड्रॉपीची इंद्रधनुषी वाट", text:"ड्रॉपी नाचतो आणि मागे रंग सोडतो—\nनिळा व हिरवा व चांदीचा थेंब."},
+      {title:"धातूंची शरारत गाणे", text:"लीड हळूपणे येतो, आर्सेनिक लपून बसे,\nमर्क्यूरियो नाचतो व रंग बदलतो—\nतपास करा आणि सुरक्षित रहा."}
+    ],
+    characters:[
+      {name:"लीड-कुन", role:"चालाक खलनायक", desc:"लिड-कुन जुन्या पाईपमध्ये लपतो. तो चमकतो पण हानिकारक असू शकतो."},
+      {name:"आर्सेनिको-चान", role:"शांत लपणारा", desc:"ती आवाज न करता लपते; फिल्टरने शोधा."},
+      {name:"मर्क्यूरियो-सान", role:"रूप बदलणारा", desc:"रूप बदलतो; अनोळखी रसायनांना हात लावू नका."},
+      {name:"कॅडी-कुन", role:"फॅक्टरीची सावली", desc:"फॅक्टरी ड्रेनपासून येतो; हरित बफर मदत करतात."},
+      {name:"क्रोमी-चान", role:"रंगीत शरारत", desc:"माती रंगवते; तपासून पाणी सुरक्षित ठेवा."},
+      {name:"कॉप्पर-कुन", role:"उपयुक्त धातु", desc:"कॉप्पर उपयुक्त पण जास्त प्रमाणात त्रास देऊ शकतो."}
+    ],
+    quiz:[
+      {q:"कोणते पाणी पिण्यास सुरक्षित आहे?", opts:["कचर्‍याचे पाणी","स्वच्छ पाणी"], a:1},
+      {q:"पाण्याचे रक्षण कोण करते?", opts:["लिड-कुन","ड्रॉपी"], a:1},
+      {q:"कौन भारी धातू काढतो?", opts:["RO फिल्टर","जादू औषध"], a:0},
+      {q:"कौन शांत आणि लपणारा आहे?", opts:["आर्सेनिको-चान","ड्रॉपी"], a:0}
+    ],
+    recorder:{start:"सुरू", stop:"मोडा", play:"प्ले", download:"डाउनलोड"},
+    certificate:{title:"वॉटर हीरो प्रमाणपत्र", awarded:"पाणी संरक्षणासाठी सन्मान", date:"दिनांक"},
+    badges:{beginner:"पाणी शिकणारा", protector:"स्वच्छ पाणी रक्षक", explorer:"शोधकर्ता", hero:"पाणी योद्धा"},
+    help:{tip1:"कार्ड टॅप करा", tip2:"प्ले दाबून ऐका", tip3:"तुमचे वाचन रेकॉर्ड करा"}
+  };
+
+  /* Gujarati */
+  base['gu'] = {
+    code:'gu', metaTitle:"મેટાલિટિક્સ — બાળકો ઝોન",
+    top:{play:'પ્લે', exportPDF:'PDF નિકાસ', points:'પોઈન્ટ'},
+    nav:{story:'સ્ટોરીબુક', characters:'પાત્રો', poems:'કવિતાઓ', coloring:'રંગો', quiz:'ક્વિઝ', record:'રેકોર્ડ'},
+    prev:'પાછળ', next:'આગળ', readPage:'પાનું વાંચો',
+    stories:[
+      {title:"ડ્રોપી ની સવાર", body:"ડ્રોપી ચમકદાર ટીપ પર ઊઠ્યો અને સૂર્યને સ્મિત કરતા જોયો. તે સ્વચ્છ નદીઓ, ખુશ માછલીઓ અને ઝગમગતા ટૅપ પસંદ કરે છે. આજે તેણે એક ફુસફુસાઈ સાંભળી — પાણીમાં એક નાનું મહેમાન આવ્યું હતું."},
+      {title:"લીડ-કુનની છુપાટ", body:"લીડ-કુન જૂના પાઇપમાં ઘૂસ્યો. તે ઝળહળતો હોય છે પણ નુકસાનકારક હોઈ શકે છે. ડ્રોપીએ ચકાસણીઓ કરી અને તેને શોધી કાઢ્યો. ગામે પાઇપો ઠીક કરાવ્યા અને ફિલ્ટરો લગાવતા."},
+      {title:"આર્સેનિકો-ચાન ની છાયો", body:"આર્સેનિકો-ચાન શાંતિથી સરકે છે અને અવાજ વગર છુપાય જાય છે. ડ્રોપીએ બાળકોને પાણી કેવી રીતે તપાસવું તે શિખવ્યું."},
+      {title:"મર્ક્યુરિયો નું અદ્દો", body:"મર્ક્યુરિયો-સાન રૂપરેખા બદલે છે અને નાચવાનું પસંદ કરે છે. તે માછલીઓમાં અથવા ધૂળમાં છુપાઈ શકે છે. બાળકો એ શીખ્યા કે અજાણ્યા રસાયણોને હાથે ન લાવવું."},
+      {title:"ક્રોમિ-ચાન ની રંગીન સમસ્યા", body:"ક્રોમિ જમીન પર રંગનો ઉપયોગ કરે છે; તે પાણીને અલગ દેખાડે છે પરંતુ તે સુરક્ષિત નથી. બાળકો ઝાડ લગાવે છે જેથી રનઓફ ફિલ્ટર થશે."},
+      {title:"કેડી-કુન અને ફેક્ટરી ધૂંવટ", body:"કેડી-કુન ફેક્ટરીઓની બાજુમાં છુપાય છે. સમુદાયે ગ્રીન બફર લગાવ્યો અને સ્વચ્છ ડ્રેનની માંગ કરી."},
+      {title:"એક સ્વચ્છ ઉત્સવ", body:"સંઘર્ષ અને સંઘથી, ફિલ્ટરો અને પાણી પ્રત્યે પ્રેમથી ગામમાં ફરીથી સ્વચ્છ પાણી આવેલું."}
+    ],
+    poems:[
+      {title:"પાણી એક મિત્ર છે", text:"પाणी એક મિત્ર છે, સ્વચ્છ અને તેજસ્વી,\nવૃક્ષો ઉગે છે અને જીવન ખુશ રહે છે."},
+      {title:"ડ્રોપી નું રેઈનબો માર್ಗ", text:"ડ્રોપી નૃત્ય કરે છે અને પાછળ રંગ છોડે—\nનીલુ, લીલુ અને ચાંદીનો સ્પર્શ."},
+      {title:"ધાતુની શરારત ગીત", text:"લીડ ચુપચાપ આવે છે, આરસેનિક પણ,\nમર્ક્યુરિયો નાચે અને રંગ બદલે છે.\nટેસ્ટ કરતા રહો અને સાવધાન રહો."}
+    ],
+    characters:[
+      {name:"લીડ-કુન", role:"ચતુર ખલનાયક", desc:"જૂના પાઇપમાં છુપાય છે; ચમકે છે પણ જોખમકારક હોઈ શકે છે."},
+      {name:"આર્સેનિકો-ચાન", role:"શાંત છુપકડી", desc:"આર્સેનિકો અવાજ વગર છુપાય છે; ફિલ્ટર દ્વારા શોધો."},
+      {name:"મર્ક્યુરિયો-સાન", role:"રૂપ બદલનાર", desc:"રૂપ બદલે છે; અજાણ્યા પદાર્થોને ટچ ન કરો."},
+      {name:"કેડી-કુન", role:"ફેક્ટરી છાંયો", desc:"ફેક્ટરી રનઓફથી આવે છે; વૃક્ષો લેવાઓ."},
+      {name:"ક્રોમિ-છાન", role:"રંગીન ખલલ", desc:"માટી રંગે છે; પરીક્ષણથી જ જાણો."},
+      {name:"કોપ્પર-કુન", role:"ઉપયોગી ધાતુ", desc:"કોપ્પર જરૂરી છે પણ વધારે ખલેલ લાવી શકે છે."}
+    ],
+    quiz:[
+      {q:"કયું પાણી પીવા યોગ્ય છે?", opts:["ગંદુ પાણી","સાફ પાણી"], a:1},
+      {q:"પાણીની રક્ષા કોણ કરે છે?", opts:["લીડ-કુન","ડ્રોપી"], a:1},
+      {q:"કયું ભારે ધાતુ દૂર કરે છે?", opts:["RO ફિલ્ટર","જુગાડ"], a:0},
+      {q:"કોણ શાંત અને છુપાય છે?", opts:["આર્સેનિકો-ચાન","ડ્રોપી"], a:0}
+    ],
+    recorder:{start:"શરૂ", stop:"બંધ", play:"વાજવો", download:"ડાઉનલોડ"},
+    certificate:{title:"વોટર હિરોએ સર્ટિફિકેટ", awarded:"પાણી સુરક્ષા માટે સન્માન", date:"તારીખ"},
+    badges:{beginner:"પાણી શુરૂઆત", protector:"સ્વચ્છ પાણી રક્ષક", explorer:"વિજ્ઞાન અન્વેષક", hero:"પાણી યોદ્ધા"},
+    help:{tip1:"કાર્ડ પર ટૅપ કરો", tip2:"પ્લે થી સાંભળો", tip3:"પોતાનું વાચન રેકોર્ડ કરો"}
+  };
+
+  /* Kannada (kn) */
+  base['kn'] = {
+    code:'kn', metaTitle:"ಮೆಟಾಲಿಟಿಕ್ಸ್ — ಮಕ್ಕಳ ವಿಭಾಗ",
+    top:{play:'ಪ್ಲೇ', exportPDF:'PDF ರಫ್ತು', points:'ಅಂಕಗಳು'},
+    nav:{story:'ಕಥಾ ಪುಸ್ತಕ', characters:'ಪಾತ್ರಗಳು', poems:'ಕವಿತೆಗಳು', coloring:'ಬಣ್ಣ', quiz:'ಕ್ವಿಜ್', record:'ರೆಕಾರ್ಡ್'},
+    prev:'ಹಿಂದೆ', next:'ಮುಂದೆ', readPage:'ಪುಟ ಓದಿ',
+    stories:[
+      {title:"ಡ್ರಾಪ್ಪಿಯ ಬೆಳಗ್ಗಿನುದು", body:"ಡ್ರಾಪ್ಪಿ ಒಂದು ಪ್ರಭಾವಶಾಲಿ ಹನಿ ಮೇಲೆ ಎದ್ದು ಸೂರ್ಯನನ್ನು ನೋಡಿ ಹಸಿ. ಅವನಿಗೆ ಸ್ವಚ್ಚ ನದಿಗಳು, ಸಂತೋಷದ ಮೀನುಗಳು ಮತ್ತು ಹೊಳೆಯುವ ನಳಗಳು ಇಷ್ಟ. ಈಗ ಅವನು ಒಂದು ಕುಜುಕುಜನೆ ಕೇಳಿದ — ನೀರಿನಲ್ಲಿ ಒಂದು ಸಣ್ಣ ಅತಿಥಿ ಬಂದಿದ್ದಾನೆ."},
+      {title:"ಮರೆತ ಲೀಡ್-ಕುನ್", body:"ಲೀಡ್-ಕುನ್ ಹಳೆಯ ಪೈಪಿನಲ್ಲಿ ಸೆರಗಿದ. ಅವನು ಹೊಳೆಯುತ್ತಾನೆ ಆದರೆ ಹಾನಿಕರ. ಡ್ರಾಪ್ಪಿಯು ಪರೀಕ್ಷೆ ಮಾಡಿ ಅವನನ್ನು ಕಂಡುಹಿಡಿದ."},
+      {title:"ಆರ್ಸೆನಿಕೋ-ಚಾನ್ ನ ನೆರಳು", body:"ಆರ್ಸೆನಿಕೋ-ಚಾನ್ ಶಾಂತವಾಗಿ ಚಲಿಸುತ್ತದೆ ಮತ್ತು ನಿಶ್ಶಬ್ದವಾಗಿ ಮುಖವಾಡ ಮಾಡುತ್ತಾಳೆ. ಡ್ರಾಪ್ಪಿ ಮಕ್ಕಳಿಗೆ ಹೇಗೆ ಪರೀಕ್ಷೆಯನ್ನ ಮಾಡಬೇಕೆಂದು ಹೇಳಿದ."},
+      {title:"ಮರ್ಕ್ಯೂರಿಯೊನ ಮೆಕ್ಕೂ", body:"ಮರ್ಕ್ಯೂರಿಯೋ ರೂಪಗಳನ್ನು ಬದಲಿಸುತ್ತಾರೆ. ಅವನು ಮೀನುಗಳಲ್ಲಿ ಮತ್ತು ಧೂಳಿನಲ್ಲಿ ಮರೆತುಹೋಗಬಹುದು."},
+      {title:"ಕ್ರೋಮಿ-ಚಾನ್ ಯ ರಂಗಿನ ತೊಂದರೆ", body:"ಕ್ರೋಮಿ ಮಣ್ಣನ್ನು ಬಣ್ಣಿಸುತ್ತದೆ; ಇದು ನೀರನ್ನು ವಿಭಿನ್ನವಾಗಿ ತೋರಿಸುತ್ತದೆ ಆದರೆ ಸುರಕ್ಷಿತವಲ್ಲ."},
+      {title:"ಕ್ಯಾಡಿ-ಕುನ್ ಮತ್ತು ಕಾರ್ಖಾನೆ ಧೂಮ", body:"ಕ್ಯಾಡಿ-ಕುನ್ ಕಾರ್ಖಾನೆಗಳ ಹತ್ತಿರ ಮರೆತುಹೋಗುತ್ತಾನೆ. ಸಮುದಾಯವು ಹಸಿರು ಪಟ್ಟಿ ಹಾಕಿತು."},
+      {title:"ಸ್ವಚ್ಛ ಸಂಭ್ರಮ", body:"ಒಟ್ಟಾಗಿ ಕಾರ್ಯ ಮಾಡಿ ಫಿಲ್ಟರ್ ಮತ್ತು ಪ್ರೀತಿ ಮೂಲಕ ಹಳ್ಳಿಯಲ್ಲಿ ಮರು ಸ್ವಚ್ಛ ನೀರು ಬಂದಿದೆ."}
+    ],
+    poems:[
+      {title:"ನೀರು ಒಂದು ಸ್ನೇಹಿತ", text:"ನೀರು ಒಂದು ಸ್ನೇಹಿತ, ಸ್ವಚ್ಛ ಮತ್ತು ಪ್ರಕಾಶಮಾನ,\nಮರಗಳು ಬೆಳೆದು ಜೀವನ ಸುಂದರವಾಗುತ್ತದೆ."},
+      {title:"ಡ್ರಾಪ್ಪಿ ಇಂದ್ರಧನುಷ್ಯದ ಮಾರ್ಗ", text:"ಡ್ರಾಪ್ಪಿ ನೃತ್ಯ ಮಾಡಿ ಹಾದಿ ಬಿಡುತ್ತಾನೆ—\nನೀಲು, ಹಸಿರು ಮತ್ತು ಬೆಳ್ಳಿ."},
+      {title:"ಧಾತು ಮಿಶ್ಚೀಫ್ ಹಾಡು", text:"ಲೀಡ್ ಮೌನವಾಗಿ ಬರುತ್ತದೆ, ಆರ್ಸೆನಿಕ್ ಕೂಡ,\nಮರ್ಕ್ಯೂರಿಯೋ ನೃತ್ಯ ಮಾಡಿ ರೂಪ ಬದಲಿಸಿ."}
+    ],
+    characters:[
+      {name:"ಲೀಡ್-ಕುನ", role:"ಚತುರ ಖಳನಾಯಕ", desc:"ಲಿಡ್-ಕುನ್ ಹಳೆಯ ಪೈಪ್‌ನಲ್ಲಿ ಮರೆತಿರುತ್ತಾನೆ."},
+      {name:"ಆರ್ಸೆನಿಕೋ-ಚಾನ್", role:"ನಿಶ್ಯಬ್ದ ಕಳ್ಳ", desc:"ಅವಳು ಮೌನವಾಗಿ ಮರೆತುಹೋಗುತ್ತಾಳೆ; ಫಿಲ್ಟರ್ ಮೂಲಕ ಸಿಗಬಹುದು."},
+      {name:"ಮರ್ಕ್ಯೂರಿಯೋ-ಸಾನ್", role:"ರೂಪ ಬದಲುವ", desc:"ರೂಪ ಬದಲಿಸುತ್ತಾನೆ; ಅಜ್ಞಾತ ವಸ್ತುಗಳನ್ನು ಮುಟ್ಟಬೇಡಿ."},
+      {name:"ಕ್ಯಾಡಿ-ಕುನ್", role:"ಕಾರ್ಖಾನೆ ನೆರಳು", desc:"ಫ್ಯಾಕ್ಟರಿ ನಿಕಾಶದಿಂದ ಬರುತ್ತದೆ; ಮರಗಳನ್ನು ನೆಟ್ಟು ರಕ್ಷಣೆಗೆ ಸಹಾಯ ಮಾಡಿ."},
+      {name:"ಕ್ರೋಮಿ-ಚಾನ್", role:"ಬಣ್ಣದ ಶೋರ", desc:"ಮಣ್ಣನ್ನು ಬಣ್ಣಿಸುತ್ತದೆ; ಪರೀಕ್ಷೆ ಮಾಡಿ ತಿಳಿಯಿರಿ."},
+      {name:"ಕಾಪರ್-ಕುನ್", role:"ಉಪಯುಕ್ತ ಲೋಹ", desc:"ಕಾಪರ್ ಉಪಯುಕ್ತ ಆದರೆ ಹೆಚ್ಚು ಪ್ರಮಾಣದಲ್ಲಿ ತೊಂದರೆ ಕೊಡಬಹುದು."}
+    ],
+    quiz:[
+      {q:"ಯಾವ ನೀರು ಕುಡಿಯಲು ಸುರಕ್ಷಾಜ्ञ?", opts:["ಕಸದ ನೀರು","ಸ್ವಚ್ಛ ನೀರು"], a:1},
+      {q:"ಯಾರು ನೀರಿನ ರಕ್ಷಕರು?", opts:["ಲೀಡ್-ಕುನ","ಡ್ರಾಪ್ಪಿ"], a:1},
+      {q:"ಯಾವದು ಭಾರಿ ಲೋಹಗಳನ್ನು ತೆಗೆದುಹಾಕುತ್ತದೆ?", opts:["RO ಫಿಲ್ಟರ್","ಮ್ಯಾಜಿಕ್"], a:0},
+      {q:"ಯಾರು ಶಾಂತ ಮತ್ತು ಮರುಗೊತ್ತ?", opts:["ಆರ್ಸೆನಿಕೋ-ಚಾನ್","ಡ್ರಾಪ್ಪಿ"], a:0}
+    ],
+    recorder:{start:"ಆರಂಬಿಸಿ", stop:"ನಿಲ್ಲಿಸಿ", play:"ನೆಲಸಿರಿ", download:"ಡೌನ್ಲೋಡ್"},
+    certificate:{title:"ನೀರಿನ ಹೀರೋ ಪ್ರಮಾಣಪತ್ರ", awarded:"ನೀರು ರಕ್ಷಣೆಗೆ ಸನ್ಮಾನ", date:"ದಿನಾಂಕ"},
+    badges:{beginner:"ನೀರು ಪ್ರಾರಂಭ", protector:"ಸುರಕ್ಷಿತ ನೀರು ರಕ್ಷಕ", explorer:"ಶಾಸ್ತ್ರ ಅನ್ವೇಷಕ", hero:"ನೀರು ಯೋಧ"},
+    help:{tip1:"ಕಾರ್ಡ್ ಟ್ಯಾಪ್ ಮಾಡಿ", tip2:"ಪ್ಲೇ ನೊಡಲು", tip3:"ನಿಮ್ಮ ಓದು ರೆಕಾರ್ಡ್ ಮಾಡಿ"}
+  };
+
+  /* Telugu (te) */
+  base['te'] = {
+    code:'te', metaTitle:"మెటాలిటిక్స్ — పిల్లల విభాగం",
+    top:{play:'ప్లే', exportPDF:'PDF ఎగుమతి', points:'పాయింట్లు'},
+    nav:{story:'కథలు', characters:'పాత్రలు', poems:'కవితలు', coloring:'రంగు', quiz:'క్విజ్', record:'రికార్డ్'},
+    prev:'ముందు', next:'తరువాత', readPage:'పేజీ చదవండి',
+    stories:[
+      {title:"డ్రాపీ ఉదయం", body:"డ్రాపీ ఒక మెరిసే బుడ్డపై లేచాడు మరియు సూర్యుని నవ్వు చూశాడు. అతను స్వచ్ఛమైన నదులు, సంతోషంగా ఉండే చేపలు మరియు మెరిసే ట్యాపులను ఇష్టపడ్డాడు. ఈ రోజు అతను ఒక సన్నని అతిథిని నీటిలో చూస్తాడు."},
+      {title:"లీడ్-కున్ దాగాడు", body:"లీడ్-కున్ పాత పైపులోకి దాగాడు. అతను మెరిసిపోతాడు కానీ ప్రమాదకరం. డ్రాపీ పరీక్షలు చేసి అతన్ని కనుగొన్నాడు."},
+      {title:"ఆర్సెనికో-చాన్ నీడ", body:"ఆర్సెనికో-చాన్ నిశ్శబ్దంగా ఇటు అవతలి బిల్లో సజీవంగా ఉంటుంది. డ్రాపీ పిల్లలకు ఎలా పరీక్షించాలో చెప్పాడు."},
+      {title:"మర్క్యూరియో అద్దం", body:"మర్క్యూరియో రూపాన్ని మార్చి దాగిపోతాడు. పిల్లలు రసాయనాల తాకరుతలు చేయవద్దు."},
+      {title:"క్రోమీ-చాన్ రంగుల తప్పుడు", body:"క్రోమీ నేలపై రంగులు వేస్తుంది; పానీయాన్ని భిన్నంగా చూపిస్తుంది కానీ ఆ నీరు రక్షిత కాదు."},
+      {title:"కాడ్డీ-కున్ ఫ్యాక్టరీ దుమ్ము", body:"కాడ్డీ-కున్ ఫ్యాక్టరీల పక్కన దాగిపోతాడు. సమాజం గ్రీన్ బఫర్ పెట్టి డ్రెయిన్‌లను పరిశుభ్రం చేయించింది."},
+      {title:"ఒక శుభ్రమైన సంబరాలు", body:"సహకారం మరియు ఫిల్టర్‌లతో పర్యావరణానికి స్వచ్ఛత తిరిగి వచ్చింది."}
+    ],
+    poems:[
+      {title:"నీరు స్నేహితుడు", text:"నీరు ఒక స్నేహితుడు, స్వచ్ఛంగా ప్రకాశవంతం,\nచెరువు, చెంత వృద్ధి దేనికైనా" },
+      {title:"డ్రాపీ రెయిన్‌బో మార్గం", text:"డ్రాపీ నృత్యం చేసి పసుపు రంగు విడిచిపోతాడు—\nనీలం, ఆకుపచ్చ మరియు వెండి రంగులు."},
+      {title:"మెటల్ పాడి", text:"లీడ్ చీకటి వచ్చీ, ఆర్సెనిక్ కూడా,\nమర్క్యూరియో తిరగబడే ఆలోచనలు."}
+    ],
+    characters:[
+      {name:"లీడ్-కున్", role:"చతుర కుండి", desc:"లీడ్-కున్ పాత పైపులో దాగిపోవడమే; అతను ప్రమాదకరంగానే ఉంటుంది."},
+      {name:"ఆర్సెనికో-చాన్", role:"నిశ్శబ్దంగా వచ్చువాడు", desc:"ఆర్సెనికో-చాన్ శబ్దం లేకుండా దాగిపోతుంది; ఫిల్టర్ తో కనిపిస్తుంది."},
+      {name:"మర్క్యూరియో-సాన్", role:"ఆకార మార్పు", desc:"ఆకారములను మార్చుకుని మాయం అవుతుంది."},
+      {name:"కాడ్డీ-కున్", role:"ఫ్యాక్టరీ షాడో", desc:"ఫ్యాక్టరీ రనాఫ్ నుండి వస్తుంటాడు; పచ్చ పట్టింపు చేయండి."},
+      {name:"క్రోమీ-చాన్", role:"రంగు శోధకుడు", desc:"మట్టిని రంగు చేస్తుంది; టెస్ట్ చేయండి."},
+      {name:"కాపర్-కున్", role:"సహాయక లోహం", desc:"కాపర్ ఉపయోగకరమే కానీ ఎక్కువగా అయితే ప్రాముఖ్యత ఉంది."}
+    ],
+    quiz:[
+      {q:"ఎలాంటి నీరు తాగడానికి సురక్షితం?", opts:["కదిలిన నీరు","స్పష్ట నీరు"], a:1},
+      {q:"ఎవరు నీటిని రక్షిస్తారు?", opts:["లీడ్-కున్","డ్రాపీ"], a:1},
+      {q:"ఎవంటి పద్ధతి భారీ లోహాలను తీసివేస్తుంది?", opts:["RO ఫిల్టర్","జాదూ"], a:0},
+      {q:"ఎవరెవరు నిశ్శబ్దంగా దాగిపోతారు?", opts:["ఆర్సెనికో-చాన్","డ్రాపీ"], a:0}
+    ],
+    recorder:{start:"ప్రారంభించు", stop:"ఆపు", play:"విను", download:"డౌన్లోడ్"},
+    certificate:{title:"వాటర్ హీరో సర్టిఫికెట్", awarded:"నీటి సంరక్షణకు సత్కారం", date:"తేదీ"},
+    badges:{beginner:"నీరు ప్రారంభం", protector:"స్వచ్ఛ నీటి రక్షకుడు", explorer:"శాస్త్ర అన్వేషకుడు", hero:"నీటి వీరుడు"},
+    help:{tip1:"కార్డ్ తాకండి", tip2:"ప్లే తో వినండి", tip3:"మీ వాచనం రికార్డ్ చేయండి"}
+  };
+
+  return base;
+})();
+
+/* ---------------------------
+  Language system
+----------------------------*/
+const langSelect = document.getElementById('langSelect');
+const voiceSelect = document.getElementById('voiceSelect');
+let currentLang = localStorage.getItem('kidsLang') || 'en';
+
+function applyLanguage(lang){
+  currentLang = lang || currentLang;
+  localStorage.setItem('kidsLang', currentLang);
+  const L = TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en'];
+
+  // Titles
+  document.getElementById('brandTitle').innerText = L.metaTitle || 'Metalytics — Kids Zone';
+  document.getElementById('storyBookTitle').innerText = L.storybook || L.metaTitle || document.getElementById('storyBookTitle').innerText;
+  document.getElementById('poemsTitle').innerText = L.poemsTitle || L.nav?.poems || document.getElementById('poemsTitle').innerText;
+  document.getElementById('colorTitle').innerText = L.coloringTitle || document.getElementById('colorTitle').innerText;
+  document.getElementById('quizTitle').innerText = L.quizTitle || document.getElementById('quizTitle').innerText;
+  document.getElementById('recordTitle').innerText = L.recordTitle || document.getElementById('recordTitle').innerText;
+
+  // Buttons
+  const prevBtn = document.getElementById('prevPage'); if(prevBtn) prevBtn.innerText = L.prev || prevBtn.innerText;
+  const nextBtn = document.getElementById('nextPage'); if(nextBtn) nextBtn.innerText = L.next || nextBtn.innerText;
+  const readBtn = document.getElementById('readPage'); if(readBtn) readBtn.innerText = L.readPage || readBtn.innerText;
+  document.getElementById('downloadStoryPDF').innerText = L.top?.exportPDF || 'Export PDF';
+  document.getElementById('pointsBtn').innerHTML = (L.top?.points || 'Points') + ': <span id="pointsValue">'+STATE.points+'</span>';
+
+  // Poems
+  if(L.poems && L.poems.length>=3){
+    document.getElementById('poem1Title').innerText = L.poems[0].title;
+    document.getElementById('poem1').innerText = L.poems[0].text;
+    document.getElementById('poem2Title').innerText = L.poems[1].title;
+    document.getElementById('poem2').innerText = L.poems[1].text;
+    document.getElementById('poem3Title').innerText = L.poems[2].title;
+    document.getElementById('poem3').innerText = L.poems[2].text;
+  }
+
+  // Story pages will be re-rendered later via renderStories()
+  renderStories();
+
+  // Render characters
+  renderCharacters();
+
+  // Rebuild quiz
+  renderQuiz();
+
+  // choose preferred voice
+  chooseBestVoiceForLang(currentLang);
+}
+
+langSelect.value = currentLang;
+langSelect.addEventListener('change', (e)=> applyLanguage(e.target.value));
+
+/* ---------------------------
+  Storybook rendering & page logic
+----------------------------*/
+let currentIndex = 0;
+function renderStories(){
+  const pagesEl = document.getElementById('bookPages');
+  pagesEl.innerHTML = '';
+  const L = TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en'];
+  const stories = L.stories || [];
+  document.getElementById('pageTotal').textContent = stories.length;
+  stories.forEach((p,i)=>{
+    const d = document.createElement('div');
+    d.className = 'page';
+    d.dataset.index = i;
+    d.innerHTML = `<div class="title">${p.title}</div><div class="body">${p.body}</div>`;
+    if(i <= currentIndex) d.classList.add('flipped');
+    pagesEl.appendChild(d);
+  });
+  document.getElementById('pageIdx').textContent = currentIndex+1;
+}
+renderStories();
+
+document.getElementById('nextPage').addEventListener('click', ()=>{
+  const L = TRANSLATIONS_FULL[currentLang]||TRANSLATIONS_FULL['en'];
+  if(currentIndex < (L.stories.length -1)) { currentIndex++; flipTo(currentIndex); }
+  else { // finished
+    awardPoints(10); confettiBurst(); alert((L.certificate?.awarded) || 'Great!'); currentIndex = L.stories.length-1;
+  }
+});
+document.getElementById('prevPage').addEventListener('click', ()=> { if(currentIndex>0){currentIndex--; flipTo(currentIndex);} });
+function flipTo(idx){
+  const pages = document.querySelectorAll('.page');
+  pages.forEach(p=>{
+    const i = parseInt(p.dataset.index);
+    if(i <= idx) p.classList.add('flipped'); else p.classList.remove('flipped');
+  });
+  currentIndex = idx;
+  document.getElementById('pageIdx').textContent = currentIndex+1;
+  markVisited(currentIndex);
+  // auto speak page
+  speakText((TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en']).stories[currentIndex].title + ". " + (TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en']).stories[currentIndex].body);
+}
+
+/* mark visited */
+function markVisited(i){ if(!STATE.visited.includes(i)){ STATE.visited.push(i); saveState(); } }
+
+/* ---------------------------
+  Characters rendering
+----------------------------*/
+const characterImages = [
+  'https://i.imgur.com/0Y2bVZk.png',
+  'https://i.imgur.com/6yKQz3M.png',
+  'https://i.imgur.com/qg2Z0GQ.png',
+  'https://i.imgur.com/9p0f5h8.png',
+  'https://i.imgur.com/0m4oZ8z.png',
+  'https://i.imgur.com/e1Y3v3Y.png'
+];
+
+function renderCharacters(){
+  const grid = document.getElementById('charactersGrid');
+  grid.innerHTML = '';
+  const L = TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en'];
+  const chars = L.characters || [];
+  chars.forEach((c, idx)=>{
+    const card = document.createElement('div'); card.className='flip-card';
+    card.innerHTML = `<div class="flip-inner">
+      <div class="card-face face-front">
+        <img src="${characterImages[idx]||characterImages[0]}" class="metal-icon" alt="${c.name}">
+        <div class="character-name">${c.name}</div>
+        <div class="character-type">${c.role}</div>
+        <div class="small">Tap to flip</div>
+      </div>
+      <div class="card-face face-back">
+        <div class="character-name">${c.name}</div>
+        <div class="learn-text">${c.desc}</div>
+        <div style="margin-top:10px"><button class="btn earn-btn">Earn 5 pts</button></div>
+      </div>
+    </div>`;
+    // mobile tap handler
+    card.addEventListener('click', (e)=>{
+      const inner = card.querySelector('.flip-inner');
+      inner.style.transform = inner.style.transform === 'rotateY(180deg)' ? 'rotateY(0deg)' : 'rotateY(180deg)';
+    });
+    // earn button hook
+    grid.appendChild(card);
+  });
+  // attach earn handlers
+  document.querySelectorAll('.earn-btn').forEach(b=>{
+    b.addEventListener('click', (e)=>{ awardPoints(5); b.disabled=true; confettiBurst(); e.stopPropagation(); });
+  });
+}
+
+/* ---------------------------
+  Coloring canvas
+----------------------------*/
+const paintCanvas = document.getElementById('paintCanvas');
+const pctx = paintCanvas.getContext('2d');
+let painting=false; let paintColor='#1e90ff'; let brush=8;
+function drawBase(){
+  pctx.clearRect(0,0,paintCanvas.width,paintCanvas.height);
+  pctx.fillStyle='rgba(255,255,255,0.02)'; pctx.fillRect(0,0,paintCanvas.width,paintCanvas.height);
+  // droplet outline
+  pctx.beginPath(); pctx.moveTo(210,60); pctx.quadraticCurveTo(320,160,210,380); pctx.quadraticCurveTo(100,160,210,60); pctx.closePath();
+  pctx.fillStyle='#071726'; pctx.fill();
+  pctx.strokeStyle='#ffffff22'; pctx.lineWidth=4; pctx.stroke();
+  // eyes
+  pctx.fillStyle='#fff'; pctx.beginPath(); pctx.arc(185,200,8,0,Math.PI*2); pctx.fill();
+  pctx.beginPath(); pctx.arc(235,200,8,0,Math.PI*2); pctx.fill();
+}
+drawBase();
+paintCanvas.addEventListener('pointerdown', (e)=>{ painting=true; pctx.beginPath(); pctx.lineWidth=brush; pctx.lineCap='round'; pctx.moveTo(e.offsetX,e.offsetY); pctx.strokeStyle=paintColor; });
+paintCanvas.addEventListener('pointermove', (e)=>{ if(!painting) return; pctx.lineTo(e.offsetX,e.offsetY); pctx.stroke(); });
+window.addEventListener('pointerup', ()=>{ painting=false; localStorage.setItem('kidCanvas', paintCanvas.toDataURL()); });
+document.getElementById('brushRange').addEventListener('input', (e)=> brush = e.target.value );
+document.getElementById('clearPaint').addEventListener('click', ()=> drawBase());
+document.getElementById('downloadPaint').addEventListener('click', ()=> { const a=document.createElement('a'); a.href=paintCanvas.toDataURL(); a.download='droppy-art.png'; a.click(); awardPoints(10); });
+document.getElementById('savePaint').addEventListener('click', ()=> { localStorage.setItem('kidCanvas', paintCanvas.toDataURL()); alert('Saved!'); awardPoints(5); });
+const paletteColors = ['#1e90ff','#06b6d4','#ff6b6b','#ffd166','#8b5cf6','#22c55e','#f97316','#ffffff','#000000'];
+const palEl = document.getElementById('paintPalette');
+paletteColors.forEach(c=>{ const d=document.createElement('div'); d.className='swatch'; d.style.background=c; d.addEventListener('click', ()=> paintColor=c); palEl.appendChild(d); });
+const savedCanvas = localStorage.getItem('kidCanvas'); if(savedCanvas){ const img=new Image(); img.onload=()=> pctx.drawImage(img,0,0); img.src=savedCanvas; }
+
+/* ---------------------------
+  Quiz system
+----------------------------*/
+let qIndex = 0;
+function renderQuiz(){
+  const L = TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en'];
+  const q = L.quiz[qIndex];
+  const qEl = document.getElementById('quizQ'); qEl.innerText = q.q;
+  const opts = document.getElementById('quizOpts'); opts.innerHTML='';
+  q.opts.forEach((o,i)=>{ const div=document.createElement('div'); div.className='option'; div.innerText=o; div.addEventListener('click', ()=>{
+    if(i===q.a){ div.classList.add('correct'); awardPoints(5); confettiBurst(); } else { div.classList.add('wrong'); }
+    opts.querySelectorAll('.option').forEach(x=> x.style.pointerEvents='none');
+  }); opts.appendChild(div); });
+}
+document.getElementById('nextQ').addEventListener('click', ()=> { const L = TRANSLATIONS_FULL[currentLang]||TRANSLATIONS_FULL['en']; qIndex = (qIndex+1) % L.quiz.length; renderQuiz(); });
+renderQuiz();
+
+/* ---------------------------
+  Text-to-Speech (TTS)
+----------------------------*/
+const synth = window.speechSynthesis;
+let voices = [];
+function loadVoices(){
+  voices = synth.getVoices() || [];
+  voiceSelect.innerHTML = '';
+  voices.forEach((v,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent = v.name + ' ('+v.lang+')'; voiceSelect.appendChild(o); });
+}
+if(synth.onvoiceschanged !== undefined) synth.onvoiceschanged = loadVoices;
+setTimeout(loadVoices, 500);
+
+function speakText(text){
+  if(!('speechSynthesis' in window)) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const idx = parseInt(voiceSelect.value);
+  if(!isNaN(idx) && voices[idx]) u.voice = voices[idx];
+  u.rate = parseFloat(document.getElementById('ttsRate').value) || 1;
+  synth.speak(u);
+}
+function stopSpeech(){ if(synth.speaking) synth.cancel(); }
+
+document.getElementById('playBtn').addEventListener('click', ()=>{
+  const activeSection = document.querySelector('.nav-item.active').dataset.target;
+  if(activeSection === 'sectionStory') speakText((TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en']).stories[currentIndex].title + ". " + (TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en']).stories[currentIndex].body);
+  else if(activeSection === 'sectionPoems') speakText(document.getElementById('poem1').innerText + '\n' + document.getElementById('poem2').innerText);
+  else speakText('Welcome! Explore Droppy stories and learn about water safety!');
+});
+document.getElementById('readPage').addEventListener('click', ()=> speakText((TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en']).stories[currentIndex].title + ". " + (TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en']).stories[currentIndex].body));
+document.getElementById('playPoem1').addEventListener('click', ()=> speakText(document.getElementById('poem1').innerText));
+document.getElementById('playPoem2').addEventListener('click', ()=> speakText(document.getElementById('poem2').innerText));
+document.getElementById('playPoem3').addEventListener('click', ()=> speakText(document.getElementById('poem3').innerText));
+
+function chooseBestVoiceForLang(lang){
+  const vlist = speechSynthesis.getVoices() || [];
+  if(!vlist.length) return;
+  let pref = lang;
+  // mapping: hi->hi, mr->hi fallback, gu->en fallback, kn->en, te->en
+  if(lang === 'mr') pref = 'hi';
+  if(lang === 'gu' || lang === 'kn' || lang === 'te') pref = 'en';
+  let match = vlist.find(v=> v.lang && v.lang.toLowerCase().startsWith(pref.toLowerCase()));
+  if(!match) match = vlist.find(v=> v.lang && v.lang.toLowerCase().startsWith('en'));
+  if(match){
+    const idx = vlist.indexOf(match);
+    voiceSelect.value = idx;
+  }
+}
+
+/* ---------------------------
+  Confetti simple system
+----------------------------*/
+const confCanvas = document.getElementById('confettiCanvas');
+confCanvas.width = window.innerWidth; confCanvas.height = window.innerHeight;
+const cctx = confCanvas.getContext('2d');
+let confettiParticles = [], confettiRunning=false;
+class Confetti{
+  constructor(x,y){ this.x=x; this.y=y; this.vx=(Math.random()-0.5)*8; this.vy=-5 - Math.random()*8; this.size=4+Math.random()*8; this.color=['#ffd166','#06b6d4','#3b82f6','#ff6b6b','#8b5cf6'][Math.floor(Math.random()*5)]; this.life=80+Math.random()*40; }
+  update(){ this.vy+=0.3; this.x+=this.vx; this.y+=this.vy; this.life--; }
+  draw(ctx){ ctx.fillStyle = this.color; ctx.fillRect(this.x, this.y, this.size, this.size*0.6); }
+}
+function confettiBurst(){
+  for(let i=0;i<80;i++) confettiParticles.push(new Confetti(Math.random()*window.innerWidth, Math.random()*window.innerHeight*0.2));
+  if(!confettiRunning) runConfetti();
+}
+function runConfetti(){
+  confettiRunning = true;
+  const loop = ()=>{
+    cctx.clearRect(0,0,confCanvas.width, confCanvas.height);
+    for(let i=confettiParticles.length-1;i>=0;i--){
+      const p = confettiParticles[i]; p.update(); p.draw(cctx);
+      if(p.life<=0 || p.y>confCanvas.height+50) confettiParticles.splice(i,1);
+    }
+    if(confettiParticles.length>0) requestAnimationFrame(loop); else confettiRunning=false;
+  };
+  requestAnimationFrame(loop);
+}
+window.addEventListener('resize', ()=> { confCanvas.width = window.innerWidth; confCanvas.height = window.innerHeight; });
+
+/* ---------------------------
+  Recorder (MediaRecorder)
+----------------------------*/
+let mediaRecorder, recordedChunks = [];
+const recStart = document.getElementById('recStart'), recStop = document.getElementById('recStop'), recPlay = document.getElementById('recPlay'), recDownload = document.getElementById('recDownload');
+const recAudio = document.getElementById('recAudio'), recStatus = document.getElementById('recStatus');
+
+recStart.addEventListener('click', async ()=>{
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    recordedChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e=> { if(e.data.size>0) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = ()=> {
+      const blob = new Blob(recordedChunks, {type:'audio/webm'});
+      const url = URL.createObjectURL(blob);
+      recAudio.src = url; recAudio.style.display='block';
+      recDownload.href = url; recDownload.download = 'kids_reading.webm'; recDownload.style.display='inline-block';
+      recPlay.dataset.url = url;
+      recStatus.textContent = 'recorded';
+      awardPoints(8); confettiBurst();
+    };
+    mediaRecorder.start();
+    recStatus.textContent = 'recording';
+    recStart.disabled = true; recStop.disabled = false; recPlay.disabled = true; recDownload.style.display='none';
+  } catch(err){ alert('Microphone access required to record.'); console.error(err); }
+});
+recStop.addEventListener('click', ()=> { if(mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop(); recStart.disabled=false; recStop.disabled=true; recPlay.disabled=false; recStatus.textContent='stopped'; });
+recPlay.addEventListener('click', ()=> { const url = recPlay.dataset.url || recAudio.src; if(url) { const a = new Audio(url); a.play(); } else alert('No recording yet'); });
+
+/* ---------------------------
+  PDF export (jsPDF)
+----------------------------*/
+document.getElementById('downloadStoryPDF').addEventListener('click', async ()=>{
+  const name = prompt('Enter child name for cover (optional):','') || 'Young Water Hero';
+  await generateStoryPDF(name);
+});
+async function generateStoryPDF(name){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:'landscape', unit:'pt', format:'a4'});
+  const L = TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en'];
+  // cover
+  doc.setFillColor('#041029'); doc.rect(0,0,842,595,'F');
+  doc.setFontSize(36); doc.setTextColor(255,255,255); doc.text('Droppy Adventures', 421, 120, {align:'center'});
+  doc.setFontSize(20); doc.setTextColor(200,200,200); doc.text(`By ${name}`, 421, 160, {align:'center'});
+  // pages
+  for(let i=0;i<L.stories.length;i++){
+    if(i>0) doc.addPage();
+    doc.setFontSize(22); doc.setTextColor(255,215,0); doc.text(L.stories[i].title, 60, 80);
+    doc.setFontSize(16); doc.setTextColor(230,230,230);
+    const split = doc.splitTextToSize(L.stories[i].body, 720);
+    doc.text(split, 60, 110);
+  }
+  doc.save(`${name.replace(/\s+/g,'_')}_Droppy_Stories.pdf`);
+}
+
+/* ---------------------------
+  Quiz rendering (entry point)
+----------------------------*/
+function renderQuiz(){ qIndex = 0; renderQuiz(); } // safe stub
+
+/* more robust quiz rendering uses TRANSLATIONS_FULL */
+function renderQuiz(){
+  const L = TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en'];
+  const q = L.quiz[qIndex];
+  document.getElementById('quizQ').innerText = q.q;
+  const opts = document.getElementById('quizOpts'); opts.innerHTML='';
+  q.opts.forEach((o,i)=>{
+    const d = document.createElement('div'); d.className='option'; d.innerText = o;
+    d.addEventListener('click', ()=>{
+      if(i===q.a){ d.classList.add('correct'); awardPoints(5); confettiBurst(); } else { d.classList.add('wrong'); }
+      opts.querySelectorAll('.option').forEach(x=> x.style.pointerEvents='none');
+    });
+    opts.appendChild(d);
+  });
+}
+document.getElementById('nextQ').addEventListener('click', ()=> {
+  const L = TRANSLATIONS_FULL[currentLang] || TRANSLATIONS_FULL['en'];
+  qIndex = (qIndex + 1) % L.quiz.length;
+  renderQuiz();
+});
+renderQuiz();
+
+/* ---------------------------
+  Helpers: choose voice for lang
+----------------------------*/
+function chooseBestVoiceForLang(lang){
+  const vlist = speechSynthesis.getVoices();
+  if(!vlist || !vlist.length) return;
+  let pref = lang;
+  if(['mr','gu','kn','te'].includes(lang)) pref = 'en';
+  let m = vlist.find(v=> v.lang && v.lang.toLowerCase().startsWith(pref));
+  if(!m) m = vlist.find(v=> v.lang && v.lang.toLowerCase().startsWith('en'));
+  if(m){
+    voiceSelect.value = vlist.indexOf(m);
+  }
+}
+
+/* ---------------------------
+  Initialization & boot
+----------------------------*/
+function init(){
+  // set language UI to stored choice
+  langSelect.value = currentLang;
+  applyLanguage(currentLang);
+
+  // load voices
+  loadVoices();
+  setTimeout(()=> { loadVoices(); chooseBestVoiceForLang(currentLang); }, 800);
+
+  // initial renders
+  renderCharacters();
+  renderStories();
+  renderQuiz();
+
+  // When language changes, re-apply
+  langSelect.addEventListener('change', ()=> applyLanguage(langSelect.value) );
+}
+init();
+
+/* expose functions for console/debug */
+window.awardPoints = awardPoints;
+window.applyLanguage = applyLanguage;
+window.generateStoryPDF = generateStoryPDF;
+
+/* End */
+</script>
+</body>
+</html>

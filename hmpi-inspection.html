@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>HMPI Inspector — Water Safety Analyzer</title>
+
+<!-- Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<style>
+  :root{--green:#10b981;--dark:#0f172a;--muted:#6b7280}
+  body{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;margin:0;background:linear-gradient(180deg,#ecfdf5,#f8fafc);color:var(--dark)}
+  .topbar{background:linear-gradient(90deg,#047857,#10b981);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 6px 20px rgba(2,6,23,0.08)}
+  .topbar h1{margin:0;font-size:18px;letter-spacing:1px}
+  .layout{display:grid;grid-template-columns:360px 1fr;gap:18px;padding:20px;max-width:1200px;margin:18px auto}
+  .panel{background:#fff;border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+  .panel h2{margin:0 0 10px;font-size:16px;color:#065f46}
+  .muted{color:var(--muted);font-size:14px}
+  .fileRow{display:flex;gap:8px;align-items:center}
+  input[type=file]{display:block}
+  .btn{background:var(--green);color:#fff;padding:8px 10px;border-radius:8px;border:none;cursor:pointer}
+  .btn.secondary{background:#e6f6ef;color:#065f46}
+  .small{font-size:13px;padding:6px 8px;border-radius:8px}
+  #map{height:360px;border-radius:8px}
+  .chartWrap{height:240px}
+  .kpiRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .kpi{flex:1;min-width:130px;background:#f8fffb;border-radius:10px;padding:10px;text-align:center}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:8px;border-bottom:1px solid #f1f5f9;text-align:left}
+  .danger{color:#991b1b;font-weight:700}
+  .safe{color:#065f46;font-weight:700}
+  .legendDot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:middle}
+  select,input{padding:8px;border-radius:8px;border:1px solid #e6edf0}
+  .footerNote{font-size:13px;color:var(--muted);margin-top:10px}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <h1>Metalytics — HMPI Inspector</h1>
+  <div class="muted">Upload → Analyze → Report</div>
+</header>
+
+<main class="layout">
+
+  <!-- LEFT -->
+  <aside class="panel">
+    <h2>Upload Data</h2>
+    <p class="muted">Upload .xlsx / .csv with <code>Region</code>, <code>Year</code>, metals (Pb, Cd, As...) and optional <code>Sector</code>, <code>lat</code>, <code>lng</code>.</p>
+
+    <div class="fileRow"><input id="fileInput" type="file" accept=".xlsx,.xls,.csv" /></div>
+
+    <div style="margin-top:10px">
+      <label class="muted">External JSON (optional)</label>
+      <input id="externalUrl" placeholder="https://api.example.com/hmpi-data"/>
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button id="fetchBtn" class="btn small">Fetch</button>
+        <button id="clearBtn" class="btn secondary small">Clear</button>
+      </div>
+      <div id="fetchStatus" class="muted" style="margin-top:6px"></div>
+    </div>
+
+    <hr style="margin:12px 0">
+
+    <h2>Analysis Settings</h2>
+    <div style="margin-top:8px">
+      <label>Year:</label>
+      <select id="selectedYear"></select>
+    </div>
+
+    <div style="margin-top:8px">
+      <label>HMPI Safety Thresholds:</label>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <input id="tLow" type="number" class="small" value="25"/>
+        <input id="tModerate" type="number" class="small" value="50"/>
+        <input id="tHigh" type="number" class="small" value="75"/>
+        <input id="tCritical" type="number" class="small" value="100"/>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button id="analyzeBtn" class="btn">Analyze</button>
+      <button id="downloadCsv" class="btn secondary">Download CSV</button>
+    </div>
+  </aside>
+
+  <!-- RIGHT -->
+  <section style="display:flex;flex-direction:column;gap:18px">
+    <div class="panel">
+      <h2>Water Safety Map — <span id="yearLabel">Year</span></h2>
+      <div style="display:flex;gap:12px">
+        <div style="flex:1"><div id="map"></div></div>
+        <div style="width:300px">
+          <div class="kpiRow">
+            <div class="kpi"><div class="muted">Regions</div><div id="kRegions">—</div></div>
+            <div class="kpi"><div class="muted">Safe</div><div id="kSafe">—</div></div>
+            <div class="kpi"><div class="muted">Critical</div><div id="kCritical">—</div></div>
+          </div>
+          <h3>Top Metals</h3><div id="topMetals" class="muted">—</div>
+          <h3>Top Sectors</h3><div id="topSectors" class="muted">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="display:grid;grid-template-columns:1fr 320px;gap:12px">
+      <div><h2>HMPI by Region</h2><canvas id="barChart"></canvas></div>
+      <div><h2>Sector Breakdown</h2><canvas id="pieChart"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <h2>Region Details</h2>
+      <table id="detailsTable"><thead>
+        <tr><th>Region</th><th>HMPI</th><th>Status</th><th>Top Metals</th><th>Sector</th></tr>
+      </thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { auth } from "./firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    // Not logged in → redirect to login
+    window.location.href = "login.html?redirect=protected";
+  }
+});
+
+
+/* ---------- Globals ---------- */
+let rawData=[],externalData=[];
+let map,markersLayer,barChart,pieChart,legend;
+const fileInput=document.getElementById('fileInput'),
+      selectedYear=document.getElementById('selectedYear'),
+      yearLabel=document.getElementById('yearLabel'),
+      kRegions=document.getElementById('kRegions'),
+      kSafe=document.getElementById('kSafe'),
+      kCritical=document.getElementById('kCritical'),
+      topMetalsEl=document.getElementById('topMetals'),
+      topSectorsEl=document.getElementById('topSectors'),
+      detailsTableBody=document.querySelector('#detailsTable tbody'),
+      tLow=document.getElementById('tLow'),
+      tModerate=document.getElementById('tModerate'),
+      tHigh=document.getElementById('tHigh'),
+      tCritical=document.getElementById('tCritical');
+
+function normalize(h){return String(h||'').trim().toLowerCase();}
+
+/* Upload File */
+fileInput.addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const wb=XLSX.read(ev.target.result,{type:'binary'});
+    const sheet=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(sheet,{defval:null});
+    rawData=rows.map(r=>{const o={};for(const k in r)o[normalize(k)]=r[k];return o;});
+    setupYearsDropdown();
+  };
+  reader.readAsBinaryString(f);
+});
+
+/* Setup years */
+function setupYearsDropdown(){
+  selectedYear.innerHTML='';
+  for(let y=2014;y<=2024;y++) selectedYear.appendChild(new Option(y,y));
+  yearLabel.innerText=selectedYear.value;
+}
+
+/* Classify */
+function classify(h){
+  const tl=+tLow.value,tm=+tModerate.value,th=+tHigh.value,tc=+tCritical.value;
+  if(h<=tl) return{label:'Safe',color:'#16a34a'};
+  if(h<=tm) return{label:'Low',color:'#facc15'};
+  if(h<=th) return{label:'Moderate',color:'#f97316'};
+  if(h<=tc) return{label:'High',color:'#dc2626'};
+  return{label:'Critical',color:'#7f1d1d'};
+}
+
+/* Predefined coordinates for Indian regions */
+const geoLookup = {
+  "Delhi": [28.6139, 77.2090],
+  "Mumbai": [19.0760, 72.8777],
+  "Kolkata": [22.5726, 88.3639],
+  "Chennai": [13.0827, 80.2707],
+  "Bengaluru": [12.9716, 77.5946],
+  "Hyderabad": [17.3850, 78.4867],
+  "Punjab": [31.1471, 75.3412],
+  "Haryana": [29.0588, 76.0856],
+  "Uttar Pradesh": [26.8467, 80.9462],
+  "Madhya Pradesh": [23.4731, 77.9470],
+  "Rajasthan": [27.0238, 74.2179],
+  "Gujarat": [22.2587, 71.1924],
+  "Maharashtra": [19.7515, 75.7139],
+  "Kerala": [10.8505, 76.2711],
+  "Tamil Nadu": [11.1271, 78.6569],
+  "Bihar": [25.0961, 85.3131],
+  "West Bengal": [22.9868, 87.8550]
+};
+
+/* Analyze */
+document.getElementById('analyzeBtn').addEventListener('click',()=>{
+  if(!rawData.length) return alert("Upload a file first");
+  const year=selectedYear.value;
+  yearLabel.innerText=year;
+  const rows=rawData.filter(r=>String(r.year)===year);
+  if(!rows.length) return alert("No data for that year");
+
+  const metals=['pb','cd','as','ni','cr','hg','zn','cu','fe','mn'];
+  const benchmarks={pb:50,cd:3,as:10,ni:70,cr:50,hg:1,zn:500,cu:100,fe:300,mn:100};
+
+  const regionMap={};
+  rows.forEach(r=>{
+    const region=r.region||r.city||"Unknown";
+    if(!regionMap[region]) regionMap[region]={region,sector:r.sector||"Unknown",metals:{},rows:[]};
+    regionMap[region].rows.push(r);
+    metals.forEach(m=>regionMap[region].metals[m]=(regionMap[region].metals[m]||0)+(+r[m]||0));
+  });
+
+  Object.values(regionMap).forEach(reg=>{
+    const cnt=reg.rows.length,avg={},subs=[];
+    metals.forEach(m=>{avg[m]=(reg.metals[m]||0)/cnt;subs.push((avg[m]/(benchmarks[m]||100))*100);});
+    reg.hmpi=+(subs.reduce((a,b)=>a+b,0)/subs.length).toFixed(2);
+    reg.avgMetals=avg;
+  });
+
+  const regions=Object.values(regionMap).sort((a,b)=>b.hmpi-a.hmpi);
+  kRegions.innerText=regions.length;
+  kSafe.innerText=regions.filter(r=>classify(r.hmpi).label==="Safe").length;
+  kCritical.innerText=regions.filter(r=>classify(r.hmpi).label==="Critical").length;
+
+  topMetalsEl.innerHTML=metals.map(m=>`${m.toUpperCase()}: ${(regions.reduce((a,r)=>a+(r.avgMetals[m]||0),0)/regions.length).toFixed(1)}`).join("<br>");
+  topSectorsEl.innerHTML=[...new Set(regions.map(r=>r.sector))].join(", ");
+
+  detailsTableBody.innerHTML='';
+  regions.forEach(r=>{
+    const st=classify(r.hmpi);
+    detailsTableBody.innerHTML+=`<tr><td>${r.region}</td><td>${r.hmpi}</td><td style="color:${st.color}">${st.label}</td><td>${Object.entries(r.avgMetals).slice(0,3).map(x=>x[0]+":"+x[1].toFixed(1)).join(", ")}</td><td>${r.sector}</td></tr>`;
+  });
+
+  // Map
+  if(!map){
+    map=L.map('map').setView([21,78],5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    markersLayer=L.layerGroup().addTo(map);
+
+    // Legend
+    legend=L.control({position:'bottomright'});
+    legend.onAdd=function(){
+      const div=L.DomUtil.create('div','info legend');
+      const ranges=[
+        {label:'Safe',color:'#16a34a'},
+        {label:'Low',color:'#facc15'},
+        {label:'Moderate',color:'#f97316'},
+        {label:'High',color:'#dc2626'},
+        {label:'Critical',color:'#7f1d1d'}
+      ];
+      div.innerHTML=ranges.map(r=>`<div><span class="legendDot" style="background:${r.color}"></span>${r.label}</div>`).join("");
+      div.style.background="white";
+      div.style.padding="8px";
+      div.style.borderRadius="8px";
+      div.style.fontSize="12px";
+      return div;
+    };
+    legend.addTo(map);
+  }
+  markersLayer.clearLayers();
+
+  // Markers
+  regions.forEach(r=>{
+    const st=classify(r.hmpi);
+    let lat=r.rows[0].lat, lng=r.rows[0].lng;
+
+    if((!lat || !lng) && geoLookup[r.region]){
+      [lat,lng]=geoLookup[r.region];
+    }
+
+    if(lat && lng){
+      L.circleMarker([+lat,+lng],{
+        radius:8,
+        color:st.color,
+        fillColor:st.color,
+        fillOpacity:0.7
+      }).bindPopup(`<b>${r.region}</b><br>HMPI: ${r.hmpi}<br>Status: ${st.label}`).addTo(markersLayer);
+    }
+  });
+
+  // Charts
+  if(barChart)barChart.destroy();
+  barChart=new Chart(document.getElementById('barChart'),{type:'bar',
+    data:{labels:regions.map(r=>r.region),datasets:[{data:regions.map(r=>r.hmpi),backgroundColor:regions.map(r=>classify(r.hmpi).color)}]},
+    options:{plugins:{legend:{display:false}}}
+  });
+  if(pieChart)pieChart.destroy();
+  pieChart=new Chart(document.getElementById('pieChart'),{type:'pie',
+    data:{labels:[...new Set(regions.map(r=>r.sector))],datasets:[{data:Object.values(regionMap).map(r=>r.hmpi)}]}});
+});
+
+/* Download CSV */
+document.getElementById('downloadCsv').addEventListener('click',()=>{
+  if(!rawData.length) return alert("Analyze first");
+  let csv="Region,HMPI,Sector\n";
+  Object.values(rawData).forEach(r=>csv+=`${r.region},${r.hmpi||""},${r.sector||""}\n`);
+  const blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="hmpi.csv";a.click();
+  URL.revokeObjectURL(url);
+});
+setupYearsDropdown();
+</script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Environment Assistant</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind for custom colors and Inter font -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary-green': '#10b981', // Emerald 500
+                        'secondary-blue': '#3b82f6', // Blue 500
+                        'bg-gray': '#f3f4f6', // Gray 100
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for chat area */
+        #chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #chat-messages::-webkit-scrollbar-thumb {
+            background-color: rgba(16, 185, 129, 0.5); /* Primary-green with opacity */
+            border-radius: 3px;
+        }
+
+        .user-message {
+            background-color: #d1fae5; /* Green 100 */
+            border-radius: 12px 12px 2px 12px;
+            max-width: 90%;
+            margin-left: auto;
+        }
+
+        .ai-message {
+            background-color: #ffffff; /* White */
+            border-radius: 12px 12px 12px 2px;
+            max-width: 90%;
+            margin-right: auto;
+            border: 1px solid #e5e7eb;
+        }
+    </style>
+</head>
+<body class="bg-bg-gray font-sans flex items-center justify-center min-h-screen p-4 sm:p-6">
+
+    <!-- Chat Container -->
+    <div class="w-full max-w-4xl h-[90vh] bg-white rounded-xl shadow-2xl flex flex-col overflow-hidden">
+
+        <!-- Header -->
+        <header class="bg-primary-green p-4 text-white shadow-md">
+            <h1 class="text-xl font-bold flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6 mr-2">
+                    <path fill-rule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clip-rule="evenodd" />
+                </svg>
+                AI Environment Assistant
+            </h1>
+            <p class="text-sm opacity-90">Interpreting pollution data and research into clear insights.</p>
+        </header>
+
+        <!-- Messages Area -->
+        <div id="chat-messages" class="flex-grow p-4 space-y-4 overflow-y-auto bg-gray-50">
+            <!-- Initial Greeting -->
+            <div class="ai-message p-3 shadow-md">
+                <p class="font-semibold text-primary-green">Assistant</p>
+                <p>Hello! I'm your AI Environment Assistant, now powered by OpenAI. I can help you interpret pollution trends, summarize complex research, and suggest actions based on technical data. What environmental topic would you like to explore today?</p>
+            </div>
+            <!-- Messages will be injected here -->
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-4 border-t border-gray-200 bg-white flex items-end">
+            <textarea
+                id="user-input"
+                class="flex-grow resize-none p-3 border border-gray-300 rounded-lg focus:ring-secondary-blue focus:border-secondary-blue mr-3 transition duration-150"
+                placeholder="Ask about local air quality, climate research, or sustainability..."
+                rows="1"
+                oninput="autoResize(this)"
+                onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(); }"
+            ></textarea>
+            <button id="send-button" onclick="sendMessage()" class="bg-primary-green text-white p-3 rounded-lg shadow-lg hover:bg-green-600 transition duration-150 flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+                    <path d="M3.478 2.405a.75.75 0 0 0-.926.94l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.542 60.542 0 0 0 18.444-8.625.75.75 0 0 0 0-1.25 60.543 60.543 0 0 0-18.444-8.625Z" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Loading Indicator (Hidden by default) -->
+        <div id="loading-indicator" class="hidden absolute inset-0 bg-white bg-opacity-70 flex items-center justify-center">
+            <div class="flex flex-col items-center">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-4 border-primary-green"></div>
+                <p class="mt-3 text-primary-green font-medium">Analyzing environmental data...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables for Firebase Config and Auth Token (Required by canvas environment)
+        // If not defined, they fall back to default empty values.
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '';
+
+        // --- IMPORTANT FOR LOCAL VS CODE EXECUTION (NOW USING OPENAI) ---
+        // The '403 Forbidden' or '401 Unauthorized' error means your API key is missing.
+        // If running this file outside the Canvas environment (e.g., in VS Code),
+        // you MUST replace the empty string below with your actual **OpenAI API Key**
+        // (starts with 'sk-...' and must be able to access the gpt-3.5-turbo model).
+        const apiKey = ""; // <-- Replace "" with your actual OpenAI API Key for local use.
+        // ---------------------------------------------
+
+
+        const chatMessages = document.getElementById('chat-messages');
+        const userInput = document.getElementById('user-input');
+        const sendButton = document.getElementById('send-button');
+        const loadingIndicator = document.getElementById('loading-indicator');
+
+        // Changed API URL to OpenAI Chat Completions endpoint
+        const apiUrl = `https://api.openai.com/v1/chat/completions`;
+
+        const systemPrompt = "You are the 'AI Environment Assistant,' a world-class expert at interpreting technical environmental data (like AQI, climate models, biodiversity reports, and research papers) and translating it into readable, concise, and actionable insights. Your responses must be grounded in facts and presented in a clear, supportive, and informative tone. Always provide a clear, actionable recommendation or summary when appropriate.";
+
+        // --- Utility Functions ---
+
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = (textarea.scrollHeight) + 'px';
+        }
+
+        function createMessageElement(text, sender, sources = []) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = sender === 'user'
+                ? 'user-message p-3 shadow-md'
+                : 'ai-message p-3 shadow-md';
+
+            let content = '';
+
+            if (sender === 'ai') {
+                content += `<p class="font-semibold text-primary-green">Assistant</p>`;
+            }
+
+            // Use simple Markdown-like replacements for cleaner text presentation
+            let formattedText = text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Bold
+                .replace(/\*(.*?)\*/g, '<em>$1</em>') // Italic
+                .replace(/^- (.*)/gm, '<li>$1</li>') // List items
+                .replace(/```(.*?)\n([\s\S]*?)```/g, '<pre class="bg-gray-100 p-2 rounded-md overflow-x-auto my-2">$2</pre>'); // Code blocks
+
+            // Simple line break conversion for text
+            const paragraphs = formattedText.split('\n\n');
+            content += paragraphs.map(p => `<p class="mb-2">${p.replace(/\n/g, '<br>')}</p>`).join('');
+
+            // Source display is now omitted as OpenAI is used without external grounding tools.
+            if (sources.length > 0) {
+                 content += '<div class="mt-3 pt-3 border-t border-gray-100"><p class="text-xs font-medium text-gray-500 mb-1">Sources (OpenAI does not provide external search citations):</p></div>';
+            }
+
+            messageDiv.innerHTML = content;
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight; // Scroll to bottom
+        }
+
+        // Renamed internally, but kept the original name for compatibility with sendMessage()
+        async function callGeminiApi(userQuery, retryCount = 0) {
+            // Display loading indicator
+            loadingIndicator.classList.remove('hidden');
+
+            // OpenAI Payload Structure
+            const payload = {
+                model: "gpt-3.5-turbo", // A fast, capable model
+                messages: [
+                    { role: "system", content: systemPrompt },
+                    { role: "user", content: userQuery }
+                ],
+                temperature: 0.7
+            };
+
+            // OpenAI requires API key in the Authorization header
+            const headers = {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    const errorBody = await response.text();
+                    // Status 401 is key invalid/missing for OpenAI
+                    if (response.status === 401) {
+                         throw new Error(`Authentication Error (401). Please check if your OpenAI API key is correct and valid.`);
+                    }
+                    throw new Error(`HTTP error! status: ${response.status} (${response.statusText}). Response body may contain details: ${errorBody.substring(0, 100)}...`);
+                }
+
+                const result = await response.json();
+
+                // Parse OpenAI response structure
+                if (result.choices && result.choices.length > 0 && result.choices[0].message?.content) {
+                    const text = result.choices[0].message.content;
+                    // Return empty sources array as grounding/citations are not supported in this simple setup
+                    return { text, sources: [] };
+                } else if (result.error && result.error.message) {
+                    throw new Error(`OpenAI API Error: ${result.error.message}`);
+                } else {
+                    throw new Error("Received an empty or malformed content response from the AI. The query may have been blocked or the response structure was unexpected.");
+                }
+
+            } catch (error) {
+                console.error("API Call Error:", error);
+
+                // Exponential backoff logic
+                if (retryCount < 3) {
+                    const delay = Math.pow(2, retryCount) * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return callGeminiApi(userQuery, retryCount + 1); // Retry
+                } else {
+                    // Capture the final error message for better diagnostics
+                    const finalErrorMessage = error.message || "An unknown network or processing error occurred.";
+                    return {
+                        text: `I apologize, but I encountered an error while processing your request after multiple retries. The technical detail is: **${finalErrorMessage}**\n\n**Action required:** If running this locally, you must provide your **OpenAI API key** inside the \`index.html\` file to resolve authorization errors.`,
+                        sources: []
+                    };
+                }
+            } finally {
+                // Hide loading indicator regardless of success or failure
+                loadingIndicator.classList.add('hidden');
+            }
+        }
+
+        async function sendMessage() {
+            const query = userInput.value.trim();
+            if (query === '') return;
+
+            // 1. Display user message
+            createMessageElement(query, 'user');
+
+            // 2. Clear input and disable UI
+            userInput.value = '';
+            autoResize(userInput);
+            sendButton.disabled = true;
+            userInput.disabled = true;
+
+            // 3. Get AI response
+            const { text, sources } = await callGeminiApi(query);
+
+            // 4. Display AI response
+            createMessageElement(text, 'ai', sources);
+
+            // 5. Re-enable UI
+            sendButton.disabled = false;
+            userInput.disabled = false;
+            userInput.focus();
+        }
+
+        // Initialize textarea size on load
+        window.onload = () => {
+            autoResize(userInput);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Formula Sheet - HMPI</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #f0fdf4, #d1fae5);
+      font-family: 'Segoe UI', sans-serif;
+    }
+    header {
+      background: linear-gradient(90deg, #065f46, #047857, #10b981);
+      color: white;
+      padding: 1rem 2rem;
+      text-align: center;
+      font-weight: bold;
+      font-size: 1.8rem;
+      border-bottom-left-radius: 20px;
+      border-bottom-right-radius: 20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+    .formula-card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+      padding: 1.5rem;
+      transition: transform 0.3s ease;
+    }
+    .formula-card:hover {
+      transform: scale(1.03);
+    }
+    .formula-title {
+      font-size: 1.3rem;
+      font-weight: bold;
+      color: #065f46;
+      margin-bottom: 0.5rem;
+    }
+    code {
+      background: #ecfdf5;
+      padding: 4px 8px;
+      border-radius: 6px;
+      color: #065f46;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 🌟 Header -->
+  <header>📘 Heavy Metal Pollution Index - Formula Sheet</header>
+
+  <div class="max-w-5xl mx-auto p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+
+    <!-- Sub-Index Formula -->
+    <div class="formula-card">
+      <h2 class="formula-title">1️⃣ Sub-Index for Each Metal</h2>
+      <p>Each metal <code>i</code> contributes a sub-index:</p>
+      <p class="mt-2 text-lg">
+        <code>Qi = (Ci / Si) × 100</code>
+      </p>
+      <ul class="list-disc ml-5 mt-2 text-sm text-gray-700">
+        <li><b>Ci</b> = Concentration of metal (mg/L)</li>
+        <li><b>Si</b> = Standard permissible value (mg/L)</li>
+        <li><b>Qi</b> = Sub-index for the i-th metal</li>
+      </ul>
+    </div>
+
+    <!-- Unit Weight Formula -->
+    <div class="formula-card">
+      <h2 class="formula-title">2️⃣ Unit Weight of Metal</h2>
+      <p>Each metal is assigned a unit weight based on standards:</p>
+      <p class="mt-2 text-lg">
+        <code>Wi = K / Si</code>
+      </p>
+      <ul class="list-disc ml-5 mt-2 text-sm text-gray-700">
+        <li><b>Wi</b> = Unit weight of i-th metal</li>
+        <li><b>Si</b> = Standard permissible value (mg/L)</li>
+        <li><b>K</b> = Proportionality constant</li>
+      </ul>
+    </div>
+
+    <!-- HMPI Formula -->
+    <div class="formula-card">
+      <h2 class="formula-title">3️⃣ Heavy Metal Pollution Index</h2>
+      <p>The weighted average gives HMPI:</p>
+      <p class="mt-2 text-lg">
+        <code>HMPI = (Σ Wi × Qi) / Σ Wi</code>
+      </p>
+      <ul class="list-disc ml-5 mt-2 text-sm text-gray-700">
+        <li><b>Qi</b> = Sub-index of i-th metal</li>
+        <li><b>Wi</b> = Unit weight of i-th metal</li>
+      </ul>
+    </div>
+
+    <!-- Example Thresholds -->
+    <div class="formula-card">
+      <h2 class="formula-title">4️⃣ HMPI Classification</h2>
+      <p>Interpretation of HMPI values:</p>
+      <ul class="list-disc ml-5 mt-2 text-sm text-gray-700">
+        <li><b>HMPI &lt; 25</b> → Safe</li>
+        <li><b>25 ≤ HMPI ≤ 50</b> → Low Pollution</li>
+        <li><b>51 ≤ HMPI ≤ 75</b> → Moderate Pollution</li>
+        <li><b>76 ≤ HMPI ≤ 100</b> → High Pollution</li>
+        <li><b>HMPI &gt; 100</b> → Critical Pollution</li>
+      </ul>
+    </div>
+
+    <!-- Constant K -->
+    <div class="formula-card">
+      <h2 class="formula-title">5️⃣ Proportionality Constant (K)</h2>
+      <p>The constant ensures weights are normalized:</p>
+      <p class="mt-2 text-lg">
+        <code>K = 1 / Σ (1 / Si)</code>
+      </p>
+      <p class="text-sm text-gray-700 mt-2">
+        Where <b>Si</b> = standard permissible value for each metal.
+      </p>
+    </div>
+
+    <!-- Extra Note -->
+    <div class="formula-card">
+      <h2 class="formula-title">ℹ️ Note</h2>
+      <p class="text-sm text-gray-700">
+        Standards (<b>Si</b>) are generally taken from <b>WHO</b> or <b>IS:10500</b> guidelines.  
+        Example permissible values (mg/L): Lead = 0.01, Cadmium = 0.003, Arsenic = 0.01.
+      </p>
+    </div>
+
+  </div>
+
+</body>
+</html>

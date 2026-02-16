@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Metalytics - HMPI Dashboard</title>
+
+  <!-- Tailwind + Chart.js + Leaflet + Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <style>
+    body { background: linear-gradient(135deg, #111827 0%, #dcfce7 100%); font-family: 'Segoe UI', sans-serif; transition: background 0.5s ease; }
+    body.dark { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f1f5f9; }
+
+    header { background: linear-gradient(90deg, #065f46, #047857, #10b981); color: white; padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom-left-radius: 30px; border-bottom-right-radius: 30px; box-shadow: 0 6px 15px rgba(0,0,0,0.3); }
+    header h1 { font-size: 2rem; font-weight: 800; letter-spacing: 2px; }
+    nav a { margin: 0 1rem; font-weight: 600; transition: all 0.3s ease; }
+    nav a:hover { color: #a7f3d0; transform: scale(1.1); }
+
+    /* Sidebar */
+    .sidebar { position: fixed; top: 0; left: -260px; width: 260px; height: 100%; background: #065f46; color: white; padding-top: 60px; transition: left 0.4s ease; box-shadow: 4px 0 10px rgba(0,0,0,0.3); z-index: 1000; }
+    .sidebar.active { left: 0; }
+    .sidebar a { display: flex; align-items: center; gap: 10px; padding: 15px 25px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,0.2); transition: background 0.3s ease; }
+    .sidebar a:hover, .sidebar a.active { background: #047857; }
+
+    /* Overlay */
+    .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: none; z-index: 900; }
+    .overlay.active { display: block; animation: fadeIn 0.3s ease; }
+
+    /* Cards */
+    .card { backdrop-filter: blur(12px); background: rgba(255, 255, 255, 0.85); transition: transform 0.4s ease, box-shadow 0.4s ease; }
+    .card:hover { transform: translateY(-10px) scale(1.05); box-shadow: 0 20px 30px rgba(0,0,0,0.25); }
+
+    /* Flip cards */
+    .flip-card { background: transparent; width: 300px; height: 200px; perspective: 1000px; }
+    .flip-card-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s; transform-style: preserve-3d; }
+    .flip-card:hover .flip-card-inner { transform: rotateY(180deg); }
+    .flip-card-front, .flip-card-back { position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; border-radius: 12px; }
+    .flip-card-front { background: white; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .flip-card-back { background: #047857; color: white; transform: rotateY(180deg); padding: 20px; }
+
+    /* Animations */
+    @keyframes fadeIn { from {opacity:0;} to {opacity:1;} }
+
+    /* Alert box */
+    #alertBox { display: none; padding: 12px; background: #dc2626; color: white; text-align: center; font-weight: bold; border-radius: 10px; margin: 15px auto; max-width: 700px; animation: fadeIn 1s ease; }
+
+    /* Floating Action Button */
+    .fab { position: fixed; bottom: 20px; right: 20px; background: #10b981; color: white; padding: 15px 18px; border-radius: 50%; font-size: 1.5rem; cursor: pointer; box-shadow: 0 6px 15px rgba(0,0,0,0.3); transition: transform 0.3s ease; }
+    .fab:hover { transform: scale(1.15); background: #059669; }
+
+    /* Leaflet legend */
+    .legend { background: white; line-height: 1.4em; padding: 8px; border-radius: 8px; font-size: 0.9rem; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+    .legend span { display: inline-block; width: 16px; height: 16px; margin-right: 5px; }
+
+    /* Footer */
+    .metalytics-footer { background: #1e1e2f; color: #f0f0f0; padding: 40px 20px; }
+    .footer-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 30px; }
+    .footer-brand h2 { color: #00ffcc; }
+    .social-icons a { margin-right: 10px; color: #f0f0f0; font-size: 20px; transition: color 0.3s; }
+    .social-icons a:hover { color: #00ffcc; }
+    .footer-links ul { list-style: none; padding: 0; }
+    .footer-links a { color: #f0f0f0; text-decoration: none; transition: color 0.3s; }
+    .footer-links a:hover { color: #00ffcc; }
+  </style>
+</head>
+<body>
+  <!-- 🌟 Header -->
+  <header>
+    <div class="flex items-center gap-4">
+      <div class="hamburger" onclick="toggleSidebar()">☰</div>
+      <h1>Metalytics</h1>
+    </div>
+    <!-- User info + Logout + Dark Mode -->
+    <div class="flex items-center gap-4">
+      <button onclick="toggleDarkMode()" class="px-3 py-1 rounded bg-gray-200 text-black">🌙</button>
+      <span id="userEmail" class="font-semibold"></span>
+      <button id="logoutBtn" class="bg-white text-green-800 px-3 py-1 rounded hover:bg-green-100">Logout</button>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <div id="sidebar" class="sidebar">
+    <a href="profiledash.html"><i class="fa fa-user"></i> Profile</a>
+    <a href="calculator.html"><i class="fa fa-calculator"></i> Calculator</a>
+    <a href="dashboard.html" class="active"><i class="fa fa-chart-line"></i> Dashboard</a>
+    <a href="service.html"><i class="fa fa-cogs"></i> Services</a>
+    <a href="hmpi year data comparision.html"><i class="fa fa-balance-scale"></i> HMPI Comparison</a>
+    <a href="HISTORY.html"><i class="fa fa-history"></i> History</a>
+    <a href="formula.html"><i class="fa fa-flask"></i> Formula Used</a>
+    <a href="research.html"><i class="fa fa-book"></i> Researches</a>
+  </div>
+  <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+  <!-- 🚨 Alert -->
+  <div id="alertBox">⚠️ Critical Pollution Detected!</div>
+
+  <!-- 🌍 Map + Chart -->
+  <div class="p-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card rounded-2xl shadow-xl p-6">
+      <h2 class="text-2xl font-bold mb-4 text-green-800">🗺 Region Explorer</h2>
+      <input type="text" id="citySearch" placeholder="🔍 Search city..." class="w-full mb-3 px-3 py-2 rounded border"/>
+      <div id="map" class="h-[500px] w-full rounded-lg"></div>
+      <div class="mt-4">
+        <label for="yearSlider" class="font-semibold">Select Year:</label>
+        <input type="range" id="yearSlider" min="2018" max="2024" value="2024" class="w-full">
+        <p id="yearLabel" class="mt-1">Year: 2024</p>
+      </div>
+    </div>
+    <div class="card rounded-2xl shadow-xl p-6 flex flex-col">
+      <h2 class="text-2xl font-bold mb-4 text-green-800">📊 Contamination Trends</h2>
+      <canvas id="contaminationChart" height="100"></canvas>
+    </div>
+  </div>
+
+  <!-- 📊 Extra Charts -->
+  <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
+    <div class="card rounded-xl p-6">
+      <h2 class="text-xl font-bold text-green-800 mb-3">HMPI by City</h2>
+      <canvas id="barChart"></canvas>
+    </div>
+    <div class="card rounded-xl p-6">
+      <h2 class="text-xl font-bold text-green-800 mb-3">Sector Contribution</h2>
+      <canvas id="pieChart"></canvas>
+    </div>
+  </div>
+
+  <!-- 🎴 Flip Cards -->
+  <div class="flex flex-wrap gap-6 justify-center p-6">
+    <div class="flip-card"><div class="flip-card-inner"><div class="flip-card-front">Safe Water</div><div class="flip-card-back">Water quality is good & safe.</div></div></div>
+    <div class="flip-card"><div class="flip-card-inner"><div class="flip-card-front">Critical Area</div><div class="flip-card-back">High HMPI. Needs urgent action.</div></div></div>
+    <div class="flip-card"><div class="flip-card-inner"><div class="flip-card-front">Moderate Risk</div><div class="flip-card-back">Pollution rising, monitor closely.</div></div></div>
+  </div>
+
+  <!-- Floating Action Button -->
+  <div class="fab" onclick="scrollToTop()">⬆️</div>
+
+  <!-- Footer -->
+  <footer class="metalytics-footer">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <h2>Metalytics</h2>
+        <p id="tagline">Empowering environmental insights for every user.</p>
+        <div class="social-icons">
+          <a href="#"><i class="fab fa-twitter"></i></a>
+          <a href="#"><i class="fab fa-linkedin"></i></a>
+          <a href="#"><i class="fab fa-github"></i></a>
+        </div>
+      </div>
+      <div class="footer-links">
+        <h3 id="quickLinksTitle">Quick Links</h3>
+        <ul>
+          <li><a href="/dashboard">Dashboard</a></li>
+          <li><a href="/signup">Sign Up</a></li>
+          <li><a href="/login">Login</a></li>
+          <li><a href="/about">About Us</a></li>
+        </ul>
+      </div>
+      <div class="footer-language">
+        <label for="languageSelect">🌐 Language:</label>
+        <select id="languageSelect" onchange="toggleLanguage()">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+        </select>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2025 Metalytics. Built with purpose in India 🌱</p>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script>
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("overlay");
+    function toggleSidebar(){ sidebar.classList.toggle("active"); overlay.classList.toggle("active"); }
+    function closeSidebar(){ sidebar.classList.remove("active"); overlay.classList.remove("active"); }
+    function toggleDarkMode(){ document.body.classList.toggle("dark"); }
+
+    // Map
+    var map = L.map('map').setView([20.5937, 78.9629], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    var regions = [
+      {name:"Delhi",coords:[28.7041,77.1025],hmpi:{2018:60,2019:70,2020:80,2021:90,2022:105,2023:120,2024:340}},
+      {name:"Mumbai",coords:[19.0760,72.8777],hmpi:{2018:30,2019:40,2020:50,2021:55,2022:60,2023:70,2024:80}},
+      {name:"Chennai",coords:[13.0827,80.2707],hmpi:{2018:20,2019:25,2020:30,2021:35,2022:40,2023:45,2024:50}}
+    ];
+    var circles=[];
+    function getColor(h){return h>100?"#7f1d1d":h>75?"#dc2626":h>50?"#f97316":h>25?"#facc15":"#16a34a";}
+    function updateMap(year){
+      circles.forEach(c=>map.removeLayer(c)); circles=[];
+      regions.forEach(r=>{let val=r.hmpi[year]; let circle=L.circle(r.coords,{color:getColor(val),fillOpacity:0.5,radius:40000}).bindPopup(r.name+" HMPI: "+val); circle.addTo(map); circles.push(circle);});
+    }
+    document.getElementById("yearSlider").addEventListener("input",e=>{updateMap(e.target.value);document.getElementById("yearLabel").innerText="Year: "+e.target.value;});
+    updateMap(2024);
+    document.getElementById("citySearch").addEventListener("input",function(){let val=this.value.toLowerCase();let city=regions.find(r=>r.name.toLowerCase().includes(val));if(city){map.setView(city.coords,8);}});
+
+    // Charts
+    const lineChart=new Chart(document.getElementById('contaminationChart'),{type:'line',data:{labels:["2018","2019","2020","2021","2022","2023","2024"],datasets:[{label:"Pb",data:[20,30,25,40,35,50,78],borderColor:"red"}]}});
+    new Chart(document.getElementById('barChart'),{type:'bar',data:{labels:regions.map(r=>r.name),datasets:[{label:"HMPI",data:regions.map(r=>r.hmpi[2024]),backgroundColor:regions.map(r=>getColor(r.hmpi[2024]))}]},options:{plugins:{legend:{display:false}}}});
+    new Chart(document.getElementById('pieChart'),{type:'pie',data:{labels:["Industrial","Agricultural","Domestic"],datasets:[{data:[45,30,25],backgroundColor:["#dc2626","#facc15","#16a34a"]}]}});
+
+    // Scroll to top
+    function scrollToTop(){ window.scrollTo({top:0,behavior:"smooth"}); }
+
+    // Footer language toggle
+    function toggleLanguage(){const lang=document.getElementById("languageSelect").value;const translations={en:{tagline:"Empowering environmental insights for every user.",quickLinksTitle:"Quick Links"},hi:{tagline:"हर उपयोगकर्ता के लिए पर्यावरणीय जानकारी को सशक्त बनाना।",quickLinksTitle:"त्वरित लिंक"}};document.getElementById("tagline").textContent=translations[lang].tagline;document.getElementById("quickLinksTitle").textContent=translations[lang].quickLinksTitle;}
+  </script>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { auth } from "./firebase.js";
+    import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
+    onAuthStateChanged(auth,(user)=>{if(!user){window.location.href="login.html";}else{document.getElementById("userEmail").innerText=user.email;}});
+    document.getElementById("logoutBtn").addEventListener("click",async()=>{await signOut(auth);window.location.href="login.html";});
+  </script>
+</body>
+</html>

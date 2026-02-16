@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Water Safety DSS</title>
+  <style>body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg, #2a2f3a 0%, #dcfce7 100%);
+  color: #333;
+  margin: 0;
+  padding: 0;
+}
+
+.container {
+  max-width: 500px;
+  margin: 80px auto;
+  background: #fff;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+}
+
+h1 {
+  text-align: center;
+  margin-bottom: 30px;
+  color: #2a2f3a;
+}
+
+label {
+  display: block;
+  margin-top: 15px;
+  font-weight: bold;
+}
+
+input, select, button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+}
+
+button {
+  background-color: #2a2f3a;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 20px;
+}
+
+.result-box {
+  margin-top: 30px;
+  padding: 15px;
+  background-color: #dcfce7;
+  border-left: 5px solid #2a2f3a;
+  font-size: 1.1em;
+}
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>💧 Water Safety Recommendation</h1>
+
+    <form id="dssForm">
+      <label for="contaminant">Contaminant:</label>
+      <select id="contaminant" required>
+        <option value="">--Select--</option>
+        <option value="arsenic">Arsenic</option>
+        <option value="lead">Lead</option>
+        <option value="cadmium">Cadmium</option>
+        <option value="nitrate">Nitrate</option>
+         <option value="chromium">Chromium</option>
+         <option value="copper">Copper</option>
+         <option value=" zinc"> Zinc</option>
+         <option value="fluoride">Fluoride</option>
+       
+      </select>
+
+      <label for="concentration">Concentration (mg/L):</label>
+      <input type="number" id="concentration" step="0.01" required />
+
+      <button type="submit">Get Recommendation</button>
+    </form>
+
+    <div id="result" class="result-box"></div>
+  </div>
+
+  <script >document.getElementById('dssForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+
+  const contaminant = document.getElementById('contaminant').value;
+  const concentration = parseFloat(document.getElementById('concentration').value);
+  const resultBox = document.getElementById('result');
+
+  const thresholds = {
+   
+  cadmium: { drinking: 0.003, agriculture: 0.01 },
+  arsenic: { drinking: 0.01, agriculture: 0.1 },
+  chromium: { drinking: 0.05, agriculture: 0.1 },
+  copper: { drinking: 0.05, agriculture: 0.2 },
+  lead: { drinking: 0.01, agriculture: 0.1 },
+  nickel: { drinking: 0.02, agriculture: 0.2 },
+  zinc: { drinking: 5.0, agriculture: 2.0 },
+  mercury: { drinking: 0.001, agriculture: 0.002 },
+  iron: { drinking: 1.0, agriculture: 5.0 },
+  nitrate: { drinking: 50, agriculture: 100 },
+  fluoride: { drinking: 1.0, agriculture: 1.5 },
+  sulfate: { drinking: 200, agriculture: 1000 },
+  chloride: { drinking: 250, agriculture: 500 }
+};
+  
+
+  if (!thresholds[contaminant]) {
+    resultBox.textContent = `⚠️ Unknown contaminant: ${contaminant}`;
+    return;
+  }
+
+  const { drinking, agriculture } = thresholds[contaminant];
+  let recommendation = '';
+
+  if (concentration > drinking && concentration <= agriculture) {
+    recommendation = `🚱 Unsafe for drinking, but ✅ safe for agriculture use.`;
+  } else if (concentration > drinking && concentration > agriculture) {
+    recommendation = `❌ Unsafe for both drinking and agriculture. Consider treatment or alternate source.`;
+  } else if (concentration <= drinking) {
+    recommendation = `✅ Safe for drinking. Still recommended to boil or filter before use.`;
+  } else {
+    recommendation = `⚠️ No clear recommendation. Please consult local guidelines.`;
+  }
+
+  resultBox.textContent = recommendation;
+});
+</script>
+</body>
+</html>

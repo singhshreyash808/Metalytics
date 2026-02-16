@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>HMPI Comparison</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: linear-gradient(to right, #a7f3d0, #bfdbfe);
+    }
+    h2 { color:#065f46; }
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    input, select, button {
+      margin: 10px 0;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background: #16a34a;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover { background:#15803d; }
+    #report { margin-top:20px; padding:10px; background:#f0fdf4; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>📊 HMPI Year Comparison</h2>
+
+    <input type="file" id="fileInput" accept=".xlsx,.csv" />
+    <br>
+
+    <label>Select Year 1:</label>
+    <select id="year1"></select>
+    <label>Select Year 2:</label>
+    <select id="year2"></select>
+    <br>
+
+    <button id="compareBtn">Compare</button>
+    <button id="downloadBtn" style="display:none;">Download Report</button>
+
+    <canvas id="chart" width="400" height="200"></canvas>
+    <div id="report"></div>
+  </div>
+
+  
+
+    <script type="module">
+import { auth } from "./firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    // Not logged in → redirect to login
+    window.location.href = "login.html?redirect=protected";
+  }
+});
+
+
+    let data = [];  
+    let chartInstance = null;
+
+    // Fill year dropdowns from 2014 to 2024
+    const year1 = document.getElementById("year1");
+    const year2 = document.getElementById("year2");
+    for (let y = 2014; y <= 2024; y++) {
+      year1.innerHTML += `<option value="${y}">${y}</option>`;
+      year2.innerHTML += `<option value="${y}">${y}</option>`;
+    }
+
+    // Read file
+    document.getElementById("fileInput").addEventListener("change", handleFile);
+
+    async function handleFile(event) {
+      const file = event.target.files[0];
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const workbook = XLSX.read(e.target.result, { type: 'binary' });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
+        data = sheet;
+      };
+      reader.readAsBinaryString(file);
+    }
+
+    document.getElementById("compareBtn").addEventListener("click", () => {
+      const y1 = document.getElementById("year1").value;
+      const y2 = document.getElementById("year2").value;
+
+      if (!y1 || !y2 || y1 === y2) {
+        alert("⚠️ Please select two different years!");
+        return;
+      }
+
+      const year1Data = data.filter(d => d.Year == y1);
+      const year2Data = data.filter(d => d.Year == y2);
+
+      const cities = [...new Set([...year1Data.map(d => d.City), ...year2Data.map(d => d.City)])];
+
+      const year1Values = cities.map(city => {
+        const record = year1Data.find(d => d.City === city);
+        return record ? record.HMPI : 0;
+      });
+
+      const year2Values = cities.map(city => {
+        const record = year2Data.find(d => d.City === city);
+        return record ? record.HMPI : 0;
+      });
+
+      const ctx = document.getElementById("chart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: cities,
+          datasets: [
+            { label: y1, data: year1Values, backgroundColor: "rgba(75,192,192,0.6)" },
+            { label: y2, data: year2Values, backgroundColor: "rgba(153,102,255,0.6)" }
+          ]
+        }
+      });
+
+      let reportHTML = `<h3>📄 Comparison Report: ${y1} vs ${y2}</h3>`;
+      cities.forEach((city, i) => {
+        const diff = year2Values[i] - year1Values[i];
+        const percent = year1Values[i] ? ((diff / year1Values[i]) * 100).toFixed(2) : "N/A";
+        reportHTML += `<p><strong>${city}:</strong> ${year1Values[i]} → ${year2Values[i]} (${diff >= 0 ? "+" : ""}${diff}, ${percent}% change)</p>`;
+      });
+
+      document.getElementById("report").innerHTML = reportHTML;
+      document.getElementById("downloadBtn").style.display = "inline-block";
+
+      document.getElementById("downloadBtn").onclick = () => {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.text(`HMPI Comparison Report (${y1} vs ${y2})`, 10, 10);
+
+        let y = 20;
+        cities.forEach((city, i) => {
+          doc.text(`${city}: ${year1Values[i]} → ${year2Values[i]} (${year2Values[i] - year1Values[i]}, ${((year2Values[i] - year1Values[i]) / year1Values[i] * 100).toFixed(2)}%)`, 10, y);
+          y += 10;
+        });
+
+        // Add chart image
+        const canvas = document.getElementById("chart");
+        const chartImage = canvas.toDataURL("image/png", 1.0);
+        doc.addImage(chartImage, "PNG", 15, y + 10, 180, 100);
+
+        doc.save("HMPI_Report.pdf");
+      };
+    });
+  </script>
+</body>
+</html>

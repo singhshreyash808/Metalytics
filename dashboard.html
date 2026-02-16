@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Heavy Metals Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #2a2f3a 0%, #dcfce7 100%);
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: auto;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    th, td {
+      padding: 10px;
+      border: 1px solid #e5e7eb;
+      text-align: center;
+    }
+    th {
+      background: #4facfe;
+      color: #fff;
+    }
+    button {
+      margin-top: 10px;
+      padding: 10px 15px;
+      background: #4facfe;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 20px;
+      margin-top: 30px;
+    }
+    .chart-card {
+      background: #fff;
+      padding: 15px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    canvas {
+      width: 100% !important;
+      height: 320px !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Heavy Metal Pollution Dashboard</h1>
+
+    <!-- Input Table -->
+    <table id="metalsTable">
+      <thead>
+        <tr>
+          <th>Metal</th>
+          <th>Measured (mg/L)</th>
+          <th>Standard (mg/L)</th>
+          <th>RfD (mg/kg·day)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Arsenic (As)</td>
+          <td><input type="number" value="0.01" step="0.001"></td>
+          <td><input type="number" value="0.01" step="0.001"></td>
+          <td><input type="number" value="0.0003" step="0.0001"></td>
+        </tr>
+        <tr>
+          <td>Lead (Pb)</td>
+          <td><input type="number" value="0.02" step="0.001"></td>
+          <td><input type="number" value="0.01" step="0.001"></td>
+          <td><input type="number" value="0.0004" step="0.0001"></td>
+        </tr>
+        <tr>
+          <td>Cadmium (Cd)</td>
+          <td><input type="number" value="0.005" step="0.001"></td>
+          <td><input type="number" value="0.003" step="0.001"></td>
+          <td><input type="number" value="0.001" step="0.0001"></td>
+        </tr>
+      </tbody>
+    </table>
+    <button onclick="calculateAndUpdate()">🔄 Calculate & Update Dashboard</button>
+
+    <!-- Charts -->
+    <div class="charts">
+      <div class="chart-card">
+        <h3>Measured vs Standard</h3>
+        <canvas id="concChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Contamination Factor (CF)</h3>
+        <canvas id="cfChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Hazard Quotient (HQ)</h3>
+        <canvas id="hqChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>HPI & WQI</h3>
+        <canvas id="hpiChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let concChart, cfChart, hqChart, hpiChart;
+
+    function calculateAndUpdate() {
+      const rows = document.querySelectorAll("#metalsTable tbody tr");
+      let metals = [];
+      let sumWiQi = 0, sumWi = 0, sumW = 0;
+      let HQs = [];
+      let HI = 0;
+
+      rows.forEach(row => {
+        let name = row.cells[0].innerText;
+        let C = parseFloat(row.cells[1].querySelector("input").value);
+        let S = parseFloat(row.cells[2].querySelector("input").value);
+        let RfD = parseFloat(row.cells[3].querySelector("input").value);
+
+        let CF = S > 0 ? C / S : 0;
+        let Qi = S > 0 ? (C / S) * 100 : 0;
+        let Wi = S > 0 ? 1 / S : 0;
+
+        sumWiQi += Wi * Qi;
+        sumWi += Wi;
+        sumW += Wi;
+
+        let HQ = (RfD > 0) ? (C / S) / RfD : 0; 
+        HI += HQ;
+        HQs.push(HQ);
+
+        metals.push({name, C, S, CF, Qi, Wi, HQ});
+      });
+
+      let HPI = sumWi > 0 ? sumWiQi / sumWi : 0;
+      let WQI = 0;
+      metals.forEach(m => {
+        let Wnorm = m.Wi / sumW;
+        WQI += Wnorm * m.Qi;
+      });
+
+      updateCharts(metals, HPI, WQI, HI, HQs);
+    }
+
+    function updateCharts(metals, HPI, WQI, HI, HQs) {
+      let names = metals.map(m => m.name);
+      let concentrations = metals.map(m => m.C);
+      let standards = metals.map(m => m.S);
+      let CFs = metals.map(m => m.CF);
+
+      // Measured vs Standard
+      if (concChart) concChart.destroy();
+      concChart = new Chart(document.getElementById("concChart"), {
+        type: "bar",
+        data: {
+          labels: names,
+          datasets: [
+            { label: "Measured", data: concentrations, backgroundColor: "#4facfe" },
+            { label: "Standard", data: standards, backgroundColor: "#34d399" }
+          ]
+        },
+        options: { responsive: true }
+      });
+
+      // Contamination Factor
+      if (cfChart) cfChart.destroy();
+      cfChart = new Chart(document.getElementById("cfChart"), {
+        type: "bar",
+        data: {
+          labels: names,
+          datasets: [{ label: "CF", data: CFs, backgroundColor: "#f87171" }]
+        },
+        options: { responsive: true }
+      });
+
+      // Hazard Quotient
+      if (hqChart) hqChart.destroy();
+      hqChart = new Chart(document.getElementById("hqChart"), {
+        type: "bar",
+        data: {
+          labels: names,
+          datasets: [{ label: "HQ", data: HQs, backgroundColor: "#fbbf24" }]
+        },
+        options: { responsive: true }
+      });
+
+      // HPI & WQI overview
+      if (hpiChart) hpiChart.destroy();
+      hpiChart = new Chart(document.getElementById("hpiChart"), {
+        type: "doughnut",
+        data: {
+          labels: ["HPI", "WQI", "HI"],
+          datasets: [{
+            data: [HPI, WQI, HI],
+            backgroundColor: ["#60a5fa", "#34d399", "#f87171"]
+          }]
+        },
+        options: { responsive: true }
+      });
+    }
+
+    // Initial calculation
+    calculateAndUpdate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>HPI / CF / HI / WQI Calculator</title>
+<style>
+  :root{--bg:#f3f7fb;--card:#fff;--accent:#2b9cff;--muted:#6b7280}
+  body{font-family:Inter,system-ui,Arial,sans-serif; background: linear-gradient(135deg, #2a2f3a 0%, #dcfce7 100%);;margin:0;padding:28px;color:#0f172a}
+  .container{max-width:1100px;margin:0 auto}
+  h1{margin:0 0 14px;font-size:20px}
+  .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(12,38,63,0.06);border:2px solid rgba(43,156,255,0.12)}
+  table{width:100%;border-collapse:collapse;margin-top:12px}
+  th,td{padding:8px;text-align:left;border-bottom:1px solid #eef2f7;font-size:14px}
+  th{font-weight:600;color:#0b1220}
+  input[type="number"], input[type="text"]{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #dbe6f2}
+  button{background:var(--accent);color:#fff;padding:10px 12px;border-radius:8px;border:0;cursor:pointer}
+  .row{display:flex;gap:12px;align-items:center;margin-top:12px}
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  .small{font-size:13px;color:var(--muted)}
+  .results{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+  .panel{background:#fff;padding:12px;border-radius:10px;border:1px solid #eef6ff}
+  .panel h3{margin:0 0 6px;font-size:14px}
+  .muted{color:var(--muted);font-size:13px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .add-btn{background:#0ea5a4}
+  .danger{background:#ef4444}
+  .note{margin-top:10px;font-size:13px;color:#475569}
+  .table-actions{display:flex;gap:8px;align-items:center}
+  @media (max-width:700px){.row{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>HPI · CF · HI · WQI — Heavy Metals Calculator</h1>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div>
+        <div class="small">Formulas used (editable):</div>
+        <div class="muted">
+          CF = C / S &nbsp;|&nbsp;
+          Qi = (C / S) × 100 &nbsp;|&nbsp;
+          Wi (HPI) = 1 / S &nbsp;|&nbsp;
+          HPI = Σ(Wi·Qi) / ΣWi &nbsp;|&nbsp;
+          WQI = Σ(Wi_norm·Qi) (weights normalized) &nbsp;|&nbsp;
+          HI (non-carc) uses HQ = ADD / RfD where ADD = (C·IR·EF·ED)/(BW·AT)
+        </div>
+      </div>
+
+      <div style="text-align:right" class="table-actions">
+        <button id="addRow" class="add-btn">➕ Add metal</button>
+        <button id="exportCSV">⬇️ Export CSV</button>
+        <button id="resetDefaults" class="danger">Reset defaults</button>
+      </div>
+    </div>
+
+    <!-- Exposure parameters -->
+    <div style="margin-top:14px;display:flex;gap:12px;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px">
+        <label>Ingestion rate (IR) — liters/day</label>
+        <input type="number" id="IR" value="2" step="0.1" />
+      </div>
+      <div style="flex:1;min-width:220px">
+        <label>Exposure frequency (EF) — days/year</label>
+        <input type="number" id="EF" value="365" />
+      </div>
+      <div style="flex:1;min-width:220px">
+        <label>Exposure duration (ED) — years</label>
+        <input type="number" id="ED" value="30" />
+      </div>
+      <div style="flex:1;min-width:220px">
+        <label>Body weight (BW) — kg</label>
+        <input type="number" id="BW" value="70" step="0.1" />
+      </div>
+    </div>
+
+    <!-- Metals table -->
+    <table id="metalsTable" aria-label="metals">
+      <thead>
+        <tr>
+          <th style="width:160px">Metal</th>
+          <th>Measured Ci/Mi (mg/L)</th>
+          <th>Standard Si/Bi (mg/L)</th>
+          <th>RfD (mg/kg·day) — optional</th>
+          <th>CF</th>
+          <th>Qi (%)</th>
+          <th>Wi</th>
+          <th>HQ (if RfD)</th>
+          <th style="width:80px">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+
+    <div class="row">
+      <div class="small">Default metal set included. Edit numbers or add your own.</div>
+      <div style="margin-left:auto" class="small muted">
+        Values are live — results update as you type.
+      </div>
+    </div>
+
+    <div class="results" id="results">
+      <div class="panel">
+        <h3>HPI (Heavy Metal Pollution Index)</h3>
+        <div id="hpiVal" style="font-weight:700;font-size:18px">—</div>
+        <div class="muted">0-100 Good Water Quality, 100-200 Moderate Water Quality, 200-300 Poor Water Quality, >300 Very Poor Water Quality (interpretation example)
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>WQI (Water Quality Index — metals)</h3>
+        <div id="wqiVal" style="font-weight:700;font-size:18px">—</div>
+        <div class="muted">0–50 Good Water Quality, 50–100 Moderate Water Quality, >100 Poor Water Quality (interpretation example)</div>
+      </div>
+
+      <div class="panel">
+        <h3>HI (Hazard Index)</h3>
+        <div id="hiVal" style="font-weight:700;font-size:18px">—</div>
+        <div class="muted">HI = ΣHQ; HI > 1 suggests potential health concern (if RfD provided)</div>
+      </div>
+
+      <div class="panel">
+        <h3>Summary</h3>
+        <div id="summary" class="muted">—</div>
+      </div>
+    </div>
+
+    <div class="note">
+      Tip: change standards (S) or RfD values to match local regulations. This tool is educational — verify official values before policy or health decisions.
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { auth } from "./firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    // Not logged in → redirect to login
+    window.location.href = "login.html?redirect=protected";
+  }
+});
+
+
+/* ---------- Defaults ---------- */
+const defaultMetals = [
+  {name:'Arsenic (As)', C:0.01, S:0.01, rfd:0.0003},   // mg/L, mg/L, mg/kg-day (RfD)
+  {name:'Cadmium (Cd)', C:0.003, S:0.003, rfd:0.001},
+  {name:'Chromium (Cr)', C:0.05, S:0.05, rfd:0.003},
+  {name:'Copper (Cu)', C:0.5, S:1.5, rfd:0.04},
+  {name:'Lead (Pb)', C:0.01, S:0.01, rfd:0.0004},
+  {name:'Zinc (Zn)', C:0.1, S:5, rfd:0.3},
+  {name:'Nickel (Ni)', C:0.02, S:0.02, rfd:0.02}
+];
+
+const tbody = document.getElementById('tbody');
+const IRinput = document.getElementById('IR');
+const EFinput = document.getElementById('EF');
+const EDinput = document.getElementById('ED');
+const BWinput = document.getElementById('BW');
+
+function createRow(m = {}) {
+  const tr = document.createElement('tr');
+
+  tr.innerHTML = `
+    <td><input type="text" class="m-name" value="${m.name || ''}" /></td>
+    <td><input type="number" min="0" step="any" class="m-C" value="${m.C ?? ''}" /></td>
+    <td><input type="number" min="0" step="any" class="m-S" value="${m.S ?? ''}" /></td>
+    <td><input type="number" min="0" step="any" class="m-rfd" value="${m.rfd ?? ''}" /></td>
+    <td class="m-cf">—</td>
+    <td class="m-qi">—</td>
+    <td class="m-wi">—</td>
+    <td class="m-hq">—</td>
+    <td style="text-align:center"><button class="del">🗑️</button></td>
+  `;
+  // events
+  tr.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', computeAll);
+  });
+  tr.querySelector('.del').addEventListener('click', () => {
+    tr.remove();
+    computeAll();
+  });
+  tbody.appendChild(tr);
+  return tr;
+}
+
+function resetDefaults(){
+  tbody.innerHTML='';
+  defaultMetals.forEach(m=>createRow(m));
+  computeAll();
+}
+
+/* ---------- calculation helpers ---------- */
+function safeNum(v){ v = parseFloat(v); return isFinite(v) ? v : 0; }
+
+function computeAll(){
+  // read exposure params
+  const IR = Math.max(0, safeNum(IRinput.value));        // L/day
+  const EF = Math.max(0, safeNum(EFinput.value));        // days/year
+  const ED = Math.max(0, safeNum(EDinput.value));        // years
+  const BW = Math.max(0.1, safeNum(BWinput.value));      // kg
+  const AT = ED * 365;                                   // averaging time (non-carc, days)
+
+  // read rows
+  const rows = Array.from(tbody.querySelectorAll('tr'));
+  let sumWiQi = 0, sumWi = 0;
+  let wqis = []; // for normalized WQI weights
+  let hiSum = 0;
+  let cfSum = 0;
+  let anyRfD = false;
+
+  // first pass -> compute CF, Qi, Wi (for HPI); store Wi for normalization
+  const rowData = rows.map(r => {
+    const name = r.querySelector('.m-name').value || '';
+    const C = safeNum(r.querySelector('.m-C').value);
+    const S = safeNum(r.querySelector('.m-S').value);
+    const rfdVal = r.querySelector('.m-rfd').value;
+    const rfd = rfdVal === '' ? null : safeNum(rfdVal);
+
+    const CF = S > 0 ? C / S : NaN;
+    const Qi = S > 0 ? (C / S) * 100 : NaN;
+    const Wi = S > 0 ? 1 / S : 0;
+
+    // store for second pass
+    return {row:r, name, C, S, rfd, CF, Qi, Wi};
+  });
+
+  // compute HPI numerator and denominator
+  rowData.forEach(d => {
+    if (isFinite(d.Wi) && isFinite(d.Qi)) {
+      sumWiQi += d.Wi * d.Qi;
+      sumWi += d.Wi;
+    }
+    wqis.push(d.Wi);
+    // sum CF for simple HI alternative
+    if (isFinite(d.CF)) cfSum += d.CF;
+  });
+
+  // compute HPI
+  const hpi = sumWi > 0 ? sumWiQi / sumWi : NaN;
+
+  // compute WQI using normalized weights Wi_norm = Wi / ΣWi
+  const sumW = wqis.reduce((a,b)=>a+b,0);
+  let wqi = 0;
+  if (sumW > 0) {
+    rowData.forEach(d => {
+      const wnorm = d.Wi / sumW;
+      if (isFinite(d.Qi)) wqi += wnorm * d.Qi;
+    });
+  } else {
+    wqi = NaN;
+  }
+
+  // compute HI via ingestion-based HQ if RfD provided
+  // ADD (mg/kg-day) = (C (mg/L) * IR (L/day) * EF * ED) / (BW * AT)
+  // HQ = ADD / RfD
+  let hi_text = '';
+  rowData.forEach(d => {
+    const {row,C,rfd} = d;
+    const cfCell = row.querySelector('.m-cf');
+    const qiCell = row.querySelector('.m-qi');
+    const wiCell = row.querySelector('.m-wi');
+    const hqCell = row.querySelector('.m-hq');
+
+    // display CF, Qi, Wi
+    cfCell.textContent = isFinite(d.CF) ? round(d.CF) : '—';
+    qiCell.textContent = isFinite(d.Qi) ? round(d.Qi)+'%' : '—';
+    wiCell.textContent = isFinite(d.Wi) ? round(d.Wi) : '—';
+
+    if (rfd !== null && rfd > 0) {
+      anyRfD = true;
+      const ADD = (C * IR * EF * ED) / (BW * AT); // mg/kg-day
+      const HQ = rfd>0 ? ADD / rfd : NaN;
+      hiSum += isFinite(HQ) ? HQ : 0;
+      hqCell.textContent = isFinite(HQ) ? round(HQ) : '—';
+    } else {
+      hqCell.textContent = '—';
+    }
+  });
+
+  // write results
+  document.getElementById('hpiVal').textContent = isFinite(hpi) ? round(hpi) : '—';
+  document.getElementById('wqiVal').textContent = isFinite(wqi) ? round(wqi) : '—';
+  document.getElementById('hiVal').textContent = anyRfD ? round(hiSum) : '— (no RfD provided)';
+  document.getElementById('summary').textContent =
+    `ΣCF = ${round(cfSum)} · Rows: ${rowData.length} · Exposure: IR=${IR} L/day, EF=${EF} d/yr, ED=${ED} yr, BW=${BW} kg`;
+
+  // helper rounding for table cells
+  function round(n){ return (Math.round(n*1000)/1000).toString(); }
+}
+
+/* ---------- UI controls ---------- */
+document.getElementById('addRow').addEventListener('click', ()=>{
+  createRow({name:'New metal', C:0, S:1, rfd:''});
+  computeAll();
+});
+
+document.getElementById('exportCSV').addEventListener('click', ()=>{
+  const rows = Array.from(tbody.querySelectorAll('tr'));
+  const lines = [['Metal','C (mg/L)','S (mg/L)','RfD (mg/kg-day)','CF','Qi (%)','Wi','HQ'].join(',')];
+  rows.forEach(r => {
+    const name = r.querySelector('.m-name').value;
+    const C = r.querySelector('.m-C').value;
+    const S = r.querySelector('.m-S').value;
+    const rfd = r.querySelector('.m-rfd').value;
+    const cf = r.querySelector('.m-cf').textContent;
+    const qi = r.querySelector('.m-qi').textContent;
+    const wi = r.querySelector('.m-wi').textContent;
+    const hq = r.querySelector('.m-hq').textContent;
+    lines.push([escapeCSV(name),C,S,rfd,cf,qi,wi,hq].join(','));
+  });
+  const csv = lines.join('\n');
+  const blob = new Blob([csv], {type: 'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'metal_indices.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+
+  function escapeCSV(s){
+    if (s == null) return '';
+    return `"${String(s).replace(/"/g,'""')}"`;
+  }
+});
+
+document.getElementById('resetDefaults').addEventListener('click', ()=>{
+  if (!confirm('Reset to default metal list and values?')) return;
+  resetDefaults();
+});
+
+/* ---------- initialize ---------- */
+resetDefaults(); // populate defaults
+computeAll();
+
+/* recompute when exposure params change */
+[IRinput,EFinput,EDinput,BWinput].forEach(inp=>inp.addEventListener('input', computeAll));
+
+/* small accessibility: add Enter key to add row */
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'N' && (e.ctrlKey || e.metaKey)) {
+    createRow({name:'New metal', C:0, S:1, rfd:''});
+    computeAll();
+  }
+});
+saveResult(hmpi, category);
+
+</script>
+</body>
+</html>

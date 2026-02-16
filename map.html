@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Water Contamination Map</title>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+       background: linear-gradient(135deg, #2a2f3a 0%, #dcfce7 100%);
+    }
+    #map {
+      height: 100vh; /* Full screen map */
+      width: 100%;
+    }
+    .legend {
+      background: white;
+      padding: 10px;
+      font-size: 14px;
+      line-height: 18px;
+      border-radius: 5px;
+    }
+    .legend i {
+      width: 15px;
+      height: 15px;
+      float: left;
+      margin-right: 8px;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // Initialize map
+    var map = L.map('map').setView([22.9734, 78.6569], 5); // Centered on India
+
+    // Add OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Contaminated areas (example data: lat, lon, contamination level)
+    var contaminationData = [
+      {lat: 28.7041, lon: 77.1025, level: "High", city: "Delhi"},
+      {lat: 19.0760, lon: 72.8777, level: "Moderate", city: "Mumbai"},
+      {lat: 13.0827, lon: 80.2707, level: "Safe", city: "Chennai"},
+      {lat: 25.3176, lon: 82.9739, level: "High", city: "Varanasi"},
+      {lat: 22.5726, lon: 88.3639, level: "Moderate", city: "Kolkata"}
+    ];
+
+    // Function to get color based on contamination level
+    function getColor(level) {
+      if (level === "High") return "red";
+      if (level === "Moderate") return "orange";
+      return "green";
+    }
+
+    // Add circles for contamination data
+    contaminationData.forEach(function(area) {
+      L.circle([area.lat, area.lon], {
+        color: getColor(area.level),
+        fillColor: getColor(area.level),
+        fillOpacity: 0.5,
+        radius: 20000 // radius in meters
+      }).addTo(map).bindPopup(
+        `<b>${area.city}</b><br>Contamination Level: <b>${area.level}</b>`
+      );
+    });
+
+    // Add legend
+    var legend = L.control({position: 'bottomright'});
+    legend.onAdd = function () {
+      var div = L.DomUtil.create('div', 'legend');
+      div.innerHTML += "<i style='background:red'></i> High<br>";
+      div.innerHTML += "<i style='background:orange'></i> Moderate<br>";
+      div.innerHTML += "<i style='background:green'></i> Safe<br>";
+      return div;
+    };
+    legend.addTo(map);
+  </script>
+</body>
+</html>

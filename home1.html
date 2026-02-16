@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Metalytics - HMPI Dashboard</title>
+
+  <!-- Tailwind + Chart.js + Leaflet -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <style>
+    body { background: linear-gradient(135deg, #111827 0%, #dcfce7 100%); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; transition: background 0.5s ease; margin:0; }
+    body.dark { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f1f5f9; }
+
+    header { background: linear-gradient(90deg, #065f46, #047857, #10b981); color: white; padding: 1.2rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom-left-radius: 30px; border-bottom-right-radius: 30px; box-shadow: 0 6px 15px rgba(0,0,0,0.3); }
+    header h1 { font-size: 2rem; font-weight: 800; letter-spacing: 2px; margin:0 }
+    nav a { margin: 0 1rem; font-weight: 600; transition: all 0.3s ease; color:inherit; text-decoration:none }
+    nav a:hover { color: #a7f3d0; transform: scale(1.05); }
+
+    /* Sidebar */
+    .sidebar { position: fixed; top: 0; left: -260px; width: 260px; height: 100%; background: #065f46; color: white; padding-top: 60px; transition: left 0.4s ease; box-shadow: 4px 0 10px rgba(0,0,0,0.3); z-index: 1000; }
+    .sidebar.active { left: 0; }
+    .sidebar a { display: block; padding: 15px 25px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,0.2); transition: background 0.3s ease; color: white; text-decoration:none }
+    .sidebar a:hover { background: #047857; }
+
+    /* Overlay */
+    .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: none; z-index: 900; }
+    .overlay.active { display: block; animation: fadeIn 0.3s ease; }
+
+    .hamburger { font-size: 1.8rem; cursor: pointer; display: inline-block; color:white }
+
+    .card { backdrop-filter: blur(12px); background: rgba(255, 255, 255, 0.92); transition: transform 0.4s ease, box-shadow 0.4s ease; border-radius:12px }
+    .card:hover { transform: translateY(-6px); box-shadow: 0 15px 30px rgba(0,0,0,0.15); }
+
+    @keyframes fadeIn { from {opacity:0;} to {opacity:1;} }
+
+    #alertBox { display: none; padding: 12px; background: #dc2626; color: white; text-align: center; font-weight: bold; border-radius: 10px; margin: 15px auto; max-width: 700px; animation: fadeIn 1s ease; }
+
+    .fab { position: fixed; bottom: 20px; right: 20px; background: #10b981; color: white; padding: 15px 18px; border-radius: 50%; font-size: 1.5rem; cursor: pointer; box-shadow: 0 6px 15px rgba(0,0,0,0.3); transition: transform 0.3s ease; }
+    .fab:hover { transform: scale(1.15); background: #059669; }
+
+    .legend { background: white; line-height: 1.4em; padding: 8px; border-radius: 8px; font-size: 0.9rem; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+    .legend span { display: inline-block; width: 16px; height: 16px; margin-right: 5px; }
+
+    .logo-img { height: 200px; width: auto; object-fit: contain; }
+
+    /* small auth modal */
+    .auth-modal { position: fixed; inset:0; display:flex; align-items:center; justify-content:center; background: rgba(0,0,0,0.4); z-index:2000; }
+    .auth-box { width: 360px; background:white; border-radius:12px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,0.25); text-align:center; }
+    .auth-btn { display:inline-flex; gap:8px; align-items:center; justify-content:center; padding:10px 14px; border-radius:8px; cursor:pointer; border:none; font-weight:600 }
+    .google-btn { background:#4285F4; color:white }
+    .close-x { position:absolute; right:12px; top:10px; cursor:pointer; font-weight:700 }
+
+    /* map container */
+    #map { height:500px; border-radius:10px; }
+
+    /* small responsive */
+    @media (max-width:900px){ .layout-grid { grid-template-columns:1fr } }
+    /* footer */
+
+   :root {
+  --bg: #0d1117;
+  --text: #ffffff;
+  --accent: #3b82f6;
+  --link: #cbd5e1;
+}
+
+.light-theme {
+  --bg: #f5f6fa;
+  --text: #1e293b;
+  --accent: #2563eb;
+  --link: #334155;
+}
+
+.footer {
+  position: relative;
+  width: 100%;
+  padding: 30px 40px;
+  background: var(--bg);
+  color: var(--text);
+  transition: 0.3s ease;
+  box-shadow: 0 -5px 30px rgba(0,0,0,0.3);
+}
+.footer-wrapper {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.footer-brand h2 {
+  font-size: 28px;
+  margin: 0;
+  color: var(--accent);
+}
+
+.footer-brand p {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.footer-links {
+  display: flex;
+  gap: 22px;
+}
+
+.footer-links a {
+  color: var(--link);
+  text-decoration: none;
+  transition: 0.3s;
+}
+
+.footer-links a:hover {
+  color: var(--accent);
+  text-shadow: 0 0 12px var(--accent);
+}
+
+.footer-bottom {
+  text-align: center;
+  margin-top: 18px;
+  opacity: 0.7;
+}
+
+.water-drop {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border-radius: 50%;
+  opacity: 0.7;
+  animation: floatBubble 4s infinite ease-in-out;
+}
+
+.water-drop:nth-child(2) {
+  left: 20%;
+  animation-delay: 0.5s;
+}
+
+.water-drop:nth-child(3) {
+  left: 70%;
+  animation-delay: 1s;
+}
+
+@keyframes floatBubble {
+  0% {
+    top: 100%;
+    transform: scale(0.6);
+  }
+  50% {
+    transform: scale(1);
+  }
+  100% {
+    top: 0%;
+    opacity: 0;
+  }
+}
+.theme-btn {
+  background: var(--accent);
+  border: none;
+  padding: 7px 12px;
+  color: white;
+  font-size: 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.theme-btn:hover {
+  transform: scale(1.15);
+  box-shadow: 0 0 12px var(--accent);
+}
+
+
+  </style>
+</head>
+<body>
+
+  <!-- header -->
+  <header>
+    <div class="flex items-center gap-4">
+      <div class="hamburger" onclick="toggleSidebar()">☰</div>
+      <h1>Metalytics</h1>
+    </div>
+
+    <nav style="display:flex; align-items:center; gap:12px">
+      <!-- dynamic area: when logged out we show Login/Sign Up -->
+      <span id="authActions"></span>
+      <span id="userName" style="display:none; font-weight:700; color:white; margin-right:10px"></span>
+      <button id="logoutBtn" style="display:none; background:white; color:#065f46; border-radius:8px; padding:8px 10px; border:none; cursor:pointer">Logout</button>
+    </nav>
+  </header>
+
+  <!-- Sidebar -->
+  <div id="sidebar" class="sidebar">
+    <a href="#" id="profileLink"><i class="fa fa-user"></i> Profile</a>
+    <a href="calculator.html" class="restricted"><i class="fa fa-calculator"></i> Calculator</a>
+    <a href="dashboard.html"><i class="fa fa-chart-line"></i> Dashboard</a>
+    <a href="service.html"><i class="fa fa-cogs"></i> Services</a>
+    <a href="hmpi year data comparision.html" class="restricted"><i class="fa fa-balance-scale"></i> HMPI Comparision</a>
+    <a href="hmpi-inspection.html" class="restricted"><i class="fa-solid fa-binoculars"></i> HMPI Inspection</a>
+    <a href="HISTORY.html"><i class="fa fa-history"></i> History</a>
+    <a href="formula.html"><i class="fa fa-flask"></i> Formula Used</a>
+    <a href="research.html"><i class="fa fa-book"></i> Researches</a>
+   
+
+  </div>
+
+  <div id="overlay" class="overlay" onclick="closeSidebar()"></div>
+
+  <div id="alertBox">⚠️ Critical Pollution Detected!</div>
+
+  <!-- main map + chart -->
+  <div class="p-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 fade">
+    <div class="card rounded-2xl shadow-xl p-6">
+      <h2 class="text-2xl font-bold mb-4 text-green-800">🗺 Region Explorer</h2>
+      <div id="map"></div>
+      <div style="margin-top:12px">
+        <label for="yearSlider" class="font-semibold">Select Year:</label>
+        <input type="range" id="yearSlider" min="2018" max="2025" value="2023" class="w-full">
+        <p id="yearLabel" class="mt-1">Year: 2023</p>
+      </div>
+    </div>
+
+    <div class="card rounded-2xl shadow-xl p-6 flex flex-col">
+      <h2 class="text-2xl font-bold mb-4 text-green-800">📊 Contamination Trends</h2>
+      <div class="mb-4 space-x-2">
+        <button onclick="toggleDataset('Lead (Pb)')" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded">Pb</button>
+        <button onclick="toggleDataset('Cadmium (Cd)')" class="bg-orange-500 hover:bg-orange-600 text-white px-3 py-1 rounded">Cd</button>
+        <button onclick="toggleDataset('Arsenic (As)')" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded">As</button>
+        <button onclick="resetDatasets()" class="bg-gray-500 hover:bg-gray-600 text-white px-3 py-1 rounded">Reset</button>
+      </div>
+      <canvas id="contaminationChart" height="100"></canvas>
+    </div>
+  </div>
+
+  <div class="max-w-5xl mx-auto bg-white shadow-lg rounded-2xl p-6 mb-12">
+    <h2 class="text-xl font-bold mb-4 text-green-800 text-center">Heavy Metal Pollution Index Scale</h2>
+    <div class="flex text-center font-semibold rounded-lg overflow-hidden text-white">
+      <div class="flex-1 bg-green-600 p-4">0–25 <br><span class="font-normal">Safe</span></div>
+      <div class="flex-1 bg-yellow-400 p-4 text-black">26–50 <br><span class="font-normal">Low</span></div>
+      <div class="flex-1 bg-orange-500 p-4">51–75 <br><span class="font-normal">Moderate</span></div>
+      <div class="flex-1 bg-red-600 p-4">76–100 <br><span class="font-normal">High</span></div>
+      <div class="flex-1 bg-red-900 p-4">100+ <br><span class="font-normal">Critical</span></div>
+    </div>
+  </div>
+
+  <!-- cards -->
+  <div class="cards-container flex justify-center flex-wrap gap-6 max-w-6xl mx-auto mb-12">
+    <div class="card bg-white rounded-xl shadow-lg w-80 overflow-hidden">
+      <img src="assets/pis.png" class="h-48 w-full object-cover" alt="Scale">
+      <div class="p-4">
+        <p class="text-gray-600 text-sm mt-2">Understand HPI ranges from Safe to Critical.</p>
+        <button class="mt-3 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg" onclick="window.location.href='pls.html'">Learn More</button>
+      </div>
+    </div>
+
+    <div class="card bg-white rounded-xl shadow-lg w-80 overflow-hidden">
+      <img src="assets/Gemini_Generated_Image_byxi1fbyxi1fbyxi.png" class="h-48 w-full object-cover" alt="Indices">
+      <div class="p-4">
+        <p class="text-gray-600 text-sm mt-2">Let's see how the metals harms our body.</p>
+        <button class="mt-3 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg" onclick="window.location.href='health .html'">Learn More</button>
+      </div>
+    </div>
+
+    <div class="card bg-white rounded-xl shadow-lg w-80 overflow-hidden">
+      <img src="assets/learn and fun.png" class="h-48 w-full object-cover" alt="Learn and Fun">
+      <div class="p-4">
+        <p class="text-gray-600 text-sm mt-2">Discover the real-world impact of heavy metal pollution.</p>
+         <button class="mt-3 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg" onclick="window.location.href='learn and fun.html'">Learn More</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-6xl mx-auto mt-10 grid md:grid-cols-2 gap-6 text-center">
+    <!-- AQI Card -->
+    <div class="bg-white/90 backdrop-blur-lg p-6 rounded-2xl shadow-lg hover:shadow-2xl transition">
+      <h2 class="text-2xl font-bold text-green-800 mb-2">🌫️ Live Air Quality Index (AQI)</h2>
+      <p class="text-sm text-gray-600 mb-4">Updated using WAQI API</p>
+      <div id="aqiValue" class="text-5xl font-extrabold text-green-700">--</div>
+      <div id="aqiCity" class="text-gray-500 mt-2">Detecting your city...</div>
+      <div id="aqiDetails" class="mt-2 text-sm text-gray-600"></div>
+    </div>
+
+    <!-- WQI Card -->
+    <div class="bg-white/90 backdrop-blur-lg p-6 rounded-2xl shadow-lg hover:shadow-2xl transition">
+      <h2 class="text-2xl font-bold text-green-800 mb-2">💧 Live Water Quality Index (WQI)</h2>
+      <p class="text-sm text-gray-600 mb-4">Fetched via CPCB / OpenAQ (fallback)</p>
+      <div id="wqiValue" class="text-5xl font-extrabold text-blue-600">--</div>
+      <div id="wqiCity" class="text-gray-500 mt-2">Detecting your city...</div>
+      <div id="wqiDetails" class="mt-2 text-sm text-gray-600"></div>
+    </div>
+  </div>
+
+  <div class="fab" onclick="scrollToTop()">⬆️</div>
+
+  <!-- small auth modal (displayed when clicking Profile while not logged) -->
+  <div id="authModal" class="auth-modal" style="display:none;">
+    <div class="auth-box">
+      <div style="position:relative;">
+        <div class="close-x" onclick="closeAuthModal()">✕</div>
+        <h3 style="margin-top:6px; margin-bottom:12px">Sign in to access Profile</h3>
+        <button class="auth-btn google-btn" onclick="signInWithGoogle()">
+          <svg width="18" height="18" viewBox="0 0 48 48" style="margin-right:8px"><path fill="#fff" d="M44.5 20H24v8.5h11.9C34.1 32.8 29.9 36 24 36c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.3 0 6.2 1.2 8.5 3.1l6-6C36 4.3 30.4 2 24 2 12.3 2 3 11.3 3 23s9.3 21 21 21c11.6 0 20.7-8.9 20.7-20.5 0-1.4-.1-2.5-.2-3z"/></svg>
+          Continue with Google
+        </button>
+        <div style="margin-top:12px">
+          <a href="login.html" style="color:#065f46; font-weight:600">Login with email</a> — or — <a href="signup.html" style="color:#065f46; font-weight:600">Sign up</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- footer -->
+  <footer id="footer" class="footer">
+  <div class="footer-wrapper">
+
+    <!-- Left: Brand -->
+    <div class="footer-brand">
+      <h2>Metalytics</h2>
+      <p>Water • Data • Impact</p>
+    </div>
+
+    <!-- Right: Links -->
+    <div class="footer-links">
+      <a href="#">Home</a>
+      <a href="#">About</a>
+      <a href="#">Resources</a>
+      <a href="profiledash.html">Profile</a>
+
+      <!-- Theme Toggle -->
+      <button id="themeToggle" class="theme-btn">🌙</button>
+    </div>
+
+  </div>
+
+  <!-- Floating water drops -->
+  <div class="water-drop"></div>
+  <div class="water-drop"></div>
+  <div class="water-drop"></div>
+  <div class="water-drop"></div>
+  <div class="water-drop"></div>
+  <div class="water-drop"></div>
+  <div class="water-drop"></div>
+  <div class="water-drop"></div>
+
+  <div class="footer-bottom">
+    <p>&copy; 2025 Metalytics. Built with purpose in India 🇮🇳</p>
+  </div>
+</footer>
+
+
+
+  <script>
+    import { auth } from "./firebase.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    document.querySelectorAll(".restricted").forEach(link => {
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        alert("Please login to access this feature.");
+        window.location.href = "login.html";
+      });
+    });
+  }
+});
+
+    </script>
+  
+  
+
+
+  <!-- --------------------------
+       SCRIPTS (map, charts etc)
+       -------------------------- -->
+  
+
+<script>
+    // Sidebar toggle
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("overlay");
+    function toggleSidebar(){ sidebar.classList.toggle("active"); overlay.classList.toggle("active"); }
+    function closeSidebar(){ sidebar.classList.remove("active"); overlay.classList.remove("active"); }
+
+    // Map + sample regions (converted to circleMarker for point style)
+    var map = L.map('map').setView([20.5937, 78.9629], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
+
+    var regions = [
+      {name: "Delhi", coords: [28.7041, 77.1025], hmpi: {2018:60,2019:70,2020:80,2021:90,2022:105,2023:120,2024:340}},
+      {name: "Mumbai", coords: [19.0760, 72.8777], hmpi: {2018:30,2019:40,2020:50,2021:55,2022:60,2023:70,2024:80}},
+      {name: "Chennai", coords: [13.0827, 80.2707], hmpi: {2018:20,2019:25,2020:30,2021:35,2022:40,2023:45,2024:50}},
+      {name: "Kolkata", coords: [22.5726, 88.3639], hmpi: {2018:40,2019:45,2020:50,2021:60,2022:70,2023:80,2024:90}},
+      {name: "Bengaluru", coords: [12.9716, 77.5946], hmpi: {2018:25,2019:30,2020:35,2021:40,2022:45,2023:50,2024:55}},
+      {name: "Hyderabad", coords: [17.3850, 78.4867], hmpi: {2018:30,2019:35,2020:40,2021:45,2022:50,2023:55,2024:60}},
+      {name: "Ahmedabad", coords: [23.0225, 72.5714], hmpi: {2018:50,2019:55,2020:60,2021:65,2022:70,2023:75,2024:80}},
+      {name: "Pune", coords: [18.5204, 73.8567], hmpi: {2018:20,2019:25,2020:30,2021:35,2022:40,2023:45,2024:50}},
+      {name: "Jaipur", coords: [26.9124, 75.7873], hmpi: {2018:45,2019:50,2020:55,2021:60,2022:65,2023:70,2024:75}},
+      {name: "Lucknow", coords: [26.8467, 80.9462], hmpi: {2018:55,2019:60,2020:65,2021:70,2022:75,2023:80,2024:85}},
+      {name: "Kanpur", coords: [26.4499, 80.3319], hmpi: {2018:70,2019:75,2020:80,2021:85,2022:90,2023:95,2024:100}},
+      {name: "Agra", coords: [27.1767, 78.0081], hmpi: {2018:60,2019:65,2020:70,2021:75,2022:80,2023:85,2024:90}},
+      {name: "Patna", coords: [25.5941, 85.1376], hmpi: {2018:65,2019:70,2020:75,2021:80,2022:85,2023:90,2024:95}},
+    ];
+
+    var markers = [];
+    function getColor(hmpi){ return hmpi > 100 ? "#7f1d1d" : hmpi > 75 ? "#dc2626" : hmpi > 50 ? "#f97316" : hmpi > 25 ? "#facc15" : "#16a34a"; }
+
+    function updateMap(year){
+      // remove previous markers
+      markers.forEach(m=>map.removeLayer(m));
+      markers = [];
+      const alertBox = document.getElementById("alertBox");
+      alertBox.style.display = "none";
+
+      regions.forEach(region=>{
+        const val = region.hmpi[year] ?? null;
+        const color = getColor(val || 0);
+        const marker = L.circleMarker(region.coords, {radius:10, color: color, fillColor: color, fillOpacity:0.7})
+          .bindPopup(`<b>${region.name}</b><br>HMPI (${year}): ${val ?? 'N/A'}`);
+        marker.addTo(map);
+        markers.push(marker);
+        if (val !== null && val > 100){
+          alertBox.style.display = "block";
+          alertBox.innerText = `⚠️ Critical: ${region.name} HMPI ${val} in ${year}`;
+        }
+      });
+    }
+
+    document.getElementById("yearSlider").addEventListener("input", function(){
+      const year = this.value;
+      document.getElementById("yearLabel").innerText = "Year: " + year;
+      updateMap(year);
+    });
+
+    // initial
+    updateMap(document.getElementById("yearSlider").value || 2023);
+
+    // Legend
+    var legend = L.control({position: 'bottomright'});
+    legend.onAdd = function(){
+      var div = L.DomUtil.create('div', 'legend');
+      var ranges = [
+        {label:'Safe', color:getColor(1)},
+        {label:'Low', color:getColor(30)},
+        {label:'Moderate', color:getColor(55)},
+        {label:'High', color:getColor(80)},
+        {label:'Critical', color:getColor(120)}
+      ];
+      div.style.padding='8px';
+      div.style.background='white';
+      div.style.borderRadius='8px';
+      div.innerHTML = ranges.map(r=>`<div style="margin-bottom:6px"><span style="display:inline-block;width:14px;height:14px;background:${r.color};margin-right:8px;border-radius:3px"></span>${r.label}</div>`).join('');
+      return div;
+    }
+    legend.addTo(map);
+
+    // Chart (unchanged)
+    const ctx = document.getElementById('contaminationChart');
+    const contaminationChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: ["2018", "2019", "2020", "2021", "2022", "2023","2024"],
+        datasets: [
+          { label: 'Lead (Pb)', data: [20,30,25,40,35,50,78], borderColor: 'red', borderWidth: 2, tension: 0.3, fill: false },
+          { label: 'Cadmium (Cd)', data: [10,15,12,20,18,25,22], borderColor: 'orange', borderWidth: 2, tension: 0.3, fill: false },
+          { label: 'Arsenic (As)', data: [5,10,8,12,15,18,14], borderColor: 'green', borderWidth: 2, tension: 0.3, fill: false }
+        ]
+      },
+      options: { responsive: true, plugins: { legend: { position: 'top' }, tooltip: { enabled: true } }, interaction: { intersect: false, mode: 'nearest' } }
+    });
+    function toggleDataset(label){ contaminationChart.data.datasets.forEach(ds=> { if(ds.label===label) ds.hidden = !ds.hidden; }); contaminationChart.update(); }
+    function resetDatasets(){ contaminationChart.data.datasets.forEach(ds=> ds.hidden=false); contaminationChart.update(); }
+
+    function scrollToTop(){ window.scrollTo({ top: 0, behavior: 'smooth' }); }
+</script>
+
+  <!-- --------------------------
+        AQI & WQI logic + Auth UI
+       -------------------------- -->
+  <script type="module">
+    // NOTE: ensure ./firebase.js exports `auth` and `db` if you use database.
+    // Example firebase.js should contain something like:
+    // import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js";
+    // import { getAuth } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
+    // const app = initializeApp(firebaseConfig);
+    // const auth = getAuth(app);
+    // export { auth, app };
+
+    import { auth } from "./firebase.js"; // your firebase config file
+    import { onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js";
+
+    // UI elements
+    const authActions = document.getElementById('authActions');
+    const userNameEl = document.getElementById('userName');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const profileLink = document.getElementById('profileLink');
+
+    // Auth modal controls
+    const authModal = document.getElementById('authModal');
+    function openAuthModal(){ authModal.style.display = 'flex'; }
+    function closeAuthModal(){ authModal.style.display = 'none'; }
+
+    // Profile click behavior: if logged in go to profiledash.html, else show auth modal
+    profileLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      const user = auth.currentUser;
+      if (user) {
+        window.location.href = 'profiledash.html';
+      } else {
+        openAuthModal();
+      }
+    });
+
+    // Google sign-in function
+    window.signInWithGoogle = async function(){
+      try {
+        const provider = new GoogleAuthProvider();
+        const result = await signInWithPopup(auth, provider);
+        // signed in
+        closeAuthModal();
+      } catch (err) {
+        console.error('Google sign-in error', err);
+        alert('Google sign-in failed: ' + (err.message || err));
+      }
+    }
+
+    // Sign out
+    logoutBtn.addEventListener('click', async ()=> {
+      await signOut(auth);
+      // UI will update in onAuthStateChanged callback
+    });
+
+    // Update header based on auth state
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        // show user
+        userNameEl.style.display = 'inline-block';
+        userNameEl.innerText = user.displayName ? user.displayName : (user.email || 'User');
+        logoutBtn.style.display = 'inline-block';
+        // show a small profile link to greeting
+        authActions.innerHTML = `<a href="profiledash.html" style="color:white; font-weight:700; margin-right:8px">Profile</a>`;
+      } else {
+        // show login / signup buttons
+        userNameEl.style.display = 'none';
+        logoutBtn.style.display = 'none';
+        authActions.innerHTML = `
+          <a href="login.html" style="background:white; color:#065f46; padding:8px 10px; border-radius:8px; font-weight:600; text-decoration:none">Login</a>
+          <a href="signup.html" style="background:transparent; color:white; padding:8px 10px; border-radius:8px; font-weight:600; border:1px solid rgba(255,255,255,0.12); text-decoration:none">Sign Up</a>
+        `;
+      }
+    });
+
+    // -------------------------
+    // AQI & WQI fetching logic
+    // -------------------------
+    const AQI_TOKEN = "5edb4f7e10d8c9b0cf7dfddc2748d4a60972da34"; // your token
+
+    async function getAQI(lat, lon){
+      const aqiValueEl = document.getElementById('aqiValue');
+      const aqiCityEl = document.getElementById('aqiCity');
+      const aqiDetails = document.getElementById('aqiDetails');
+      aqiValueEl.innerText = '...';
+      aqiCityEl.innerText = 'Fetching AQI...';
+      aqiDetails.innerText = '';
+
+      try {
+        const res = await fetch(`https://api.waqi.info/feed/geo:${lat};${lon}/?token=${AQI_TOKEN}`);
+        const json = await res.json();
+        if (json && json.status === "ok"){
+          const aqi = json.data.aqi;
+          aqiValueEl.innerText = aqi;
+          aqiValueEl.style.color = getAQIColor(aqi);
+          aqiCityEl.innerText = (json.data.city && json.data.city.name) ? json.data.city.name : 'Nearby station';
+          const dom = json.data.dominentpol ? json.data.dominentpol.toUpperCase() : 'N/A';
+          const tstamp = json.data.time && (json.data.time.s || json.data.time.iso) ? (json.data.time.s || json.data.time.iso) : '';
+          aqiDetails.innerText = `Dominant pollutant: ${dom}${tstamp ? ' · ' + new Date(tstamp).toLocaleString() : ''}`;
+        } else {
+          aqiValueEl.innerText = "N/A";
+          aqiCityEl.innerText = "No AQI data";
+          aqiDetails.innerText = (json && json.data && json.data) ? JSON.stringify(json.data) : '';
+        }
+      } catch (err) {
+        console.error('AQI fetch error', err);
+        aqiValueEl.innerText = "Error";
+        aqiCityEl.innerText = "Unable to fetch AQI";
+      }
+    }
+
+    function getAQIColor(aqi){
+      if (aqi <= 50) return "#16a34a";
+      if (aqi <= 100) return "#facc15";
+      if (aqi <= 200) return "#f97316";
+      if (aqi <= 300) return "#dc2626";
+      return "#7f1d1d";
+    }
+
+    // WQI: Try CPCB first; fallback to OpenAQ-derived heuristic
+    async function getWQI(lat, lon){
+      const wqiEl = document.getElementById('wqiValue');
+      const wqiCity = document.getElementById('wqiCity');
+      const wqiDetails = document.getElementById('wqiDetails');
+      wqiEl.innerText = '...';
+      wqiCity.innerText = 'Fetching WQI...';
+      wqiDetails.innerText = '';
+
+      // 1) Try CPCB (may be blocked by CORS)
+      try {
+        // CPCB endpoint (you used earlier)
+        const stationRes = await fetch(`https://app.cpcbccr.com/ccr/api/v1/water-quality-data?station_code=`); // station code empty -> may return nothing
+        // If CPCB returns useful data, compute WQI.
+        if (stationRes.ok){
+          const json = await stationRes.json();
+          if (json && json.data && json.data.length){
+            // use first station's params
+            const paramsArray = json.data[0].parameters || [];
+            const params = {};
+            paramsArray.forEach(p => params[p.parameter_name] = p.parameter_value);
+            const pH = parseFloat(params["pH"]) || 7;
+            const bod = parseFloat(params["BOD"]) || 3;
+            const doVal = parseFloat(params["DO"]) || 5;
+            const wqi = Math.max(0, Math.min(100, ((100 - Math.abs(pH - 7) * 10) * 0.3 + (doVal / 7.5 * 100) * 0.4 + ((3 / bod) * 100) * 0.3)));
+            wqiEl.innerText = wqi.toFixed(1);
+            wqiCity.innerText = json.data[0].station_name || 'CPCB Station';
+            wqiDetails.innerText = `pH:${pH} · DO:${doVal} · BOD:${bod}`;
+            return;
+          }
+        }
+      } catch (err) {
+        // CPCB likely blocked by CORS or response differs — fall through to fallback
+        console.warn('CPCB fetch failed (falling back):', err);
+      }
+
+      // 2) Fallback: OpenAQ nearest measurements heuristic
+      try {
+        const res = await fetch(`https://api.openaq.org/v2/latest?coordinates=${lat},${lon}&radius=50000&limit=100`);
+        const json = await res.json();
+        if (json && json.results && json.results.length){
+          // average pm25 & pm10 across stations if available
+          let pm25s = [], pm10s = [], no2s = [];
+          json.results.forEach(st => {
+            st.measurements.forEach(m => {
+              if (m.parameter === 'pm25') pm25s.push(m.value);
+              if (m.parameter === 'pm10') pm10s.push(m.value);
+              if (m.parameter === 'no2') no2s.push(m.value);
+            });
+          });
+          const avg = arr => arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length) : null;
+          const pm25 = avg(pm25s);
+          const pm10 = avg(pm10s);
+          const no2 = avg(no2s);
+
+          // Heuristic WQI: start from 100 then penalize PM2.5 primarily (simple)
+          let wqi = 100;
+          if (pm25 !== null) wqi -= Math.min(90, pm25); // rough penalty
+          if (pm10 !== null) wqi -= Math.min(30, pm10/2);
+          if (no2 !== null) wqi -= Math.min(20, no2/10);
+
+          wqi = Math.max(0, Math.round(wqi * 10) / 10);
+          wqiEl.innerText = isFinite(wqi) ? wqi : 'N/A';
+          wqiCity.innerText = (json.results[0].city || 'Nearby stations');
+          wqiDetails.innerText = `PM2.5:${pm25?pm25.toFixed(1):'N/A'} · PM10:${pm10?pm10.toFixed(1):'N/A'} · NO₂:${no2?no2.toFixed(1):'N/A'}`;
+          return;
+        } else {
+          wqiEl.innerText = 'N/A';
+          wqiCity.innerText = 'No water data nearby';
+        }
+      } catch (err) {
+        console.error('OpenAQ fallback error', err);
+        wqiEl.innerText = 'Error';
+        wqiCity.innerText = 'Unable to fetch WQI';
+      }
+    }
+
+    // Location detection and fetch both AQI and WQI
+    function detectLocationAndFetch(){
+      if ('geolocation' in navigator){
+        navigator.geolocation.getCurrentPosition((pos)=>{
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          getAQI(lat, lon);
+          getWQI(lat, lon);
+        }, (err)=>{
+          console.warn('Geolocation error', err);
+          // fallback coords = Delhi
+          getAQI(28.6139, 77.2090);
+          getWQI(28.6139, 77.2090);
+          document.getElementById('aqiCity').innerText = 'Using default location: Delhi (permission denied)';
+          document.getElementById('wqiCity').innerText = 'Using default location: Delhi';
+        }, { enableHighAccuracy:true, timeout:10000 });
+      } else {
+        // no geolocation
+        getAQI(28.6139, 77.2090);
+        getWQI(28.6139, 77.2090);
+        document.getElementById('aqiCity').innerText = 'Geolocation not supported';
+      }
+    }
+
+    // Run on load
+    detectLocationAndFetch();
+  </script>
+
+  <!-- Firebase-auth helper note: ensure your ./firebase.js exists and exports `auth` -->
+  <script>
+    // small UI helpers
+    function closeAuthModal(){ document.getElementById('authModal').style.display = 'none'; }
+    function openAuthModal(){ document.getElementById('authModal').style.display = 'flex'; }
+  </script>
+
+  <!-- language toggle -->
+  <script>
+    function toggleLanguage(){
+      const lang = document.getElementById('languageSelect').value;
+      const translations = {
+        en: { tagline: "Empowering environmental insights for every user.", quickLinksTitle: "Quick Links" },
+        hi: { tagline: "हर उपयोगकर्ता के लिए पर्यावरणीय जानकारी को सशक्त बनाना।", quickLinksTitle: "त्वरित लिंक" }
+      };
+      document.getElementById('tagline').textContent = translations[lang].tagline;
+      document.getElementById('quickLinksTitle').textContent = translations[lang].quickLinksTitle;
+    }
+    const body = document.body;
+const toggleBtn = document.getElementById("themeToggle");
+
+toggleBtn.addEventListener("click", () => {
+  body.classList.toggle("light-theme");
+  toggleBtn.textContent =
+    body.classList.contains("light-theme") ? "☀️" : "🌙";
+});
+
+
+  </script>
+  
+</body>
+</html>
